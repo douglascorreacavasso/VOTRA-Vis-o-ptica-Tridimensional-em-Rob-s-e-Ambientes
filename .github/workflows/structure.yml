@@ -16,5 +16,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install numpy opencv-python-headless Pillow
+      - run: pip install numpy opencv-python-headless Pillow scikit-image
       - run: python -m unittest discover -s tests -p test_structure.py -v
+
+      - name: Rendered geometry and photographic zoom benchmark
+        run: python -m vision_common.structure_benchmark --out structure-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: structure-evidence
+          path: structure-evidence/
+          if-no-files-found: warn

@@ -1,0 +1,76 @@
+{
+  "project": "ORIGAMI — Estúdio de Criação Livre V1",
+  "date": "2026-12-15",
+  "source": {
+    "repo": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+    "file": "votra/ocrota_quality.py",
+    "blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+    "function": "cross_check"
+  },
+  "origin": "https://github.com/douglascorreacavasso/ORIGAMI/blob/melhoria/estudio-criacao-livre-v1/auditoria/criacao_livre_v1_auxiliares_2026-12-15.json",
+  "methodology": {
+    "scope": "Quatro vincos terminados, 3 projeções ortográficas RGB sintéticas por caso (cima, baixo, oblíqua); 2 mapas de profundidade por caso; controle positivo analítico e controle negativo adulterado",
+    "execution": "Python com funções selecionadas transcritas literalmente do código dos blobs indicados. Não é execução completa de aplicativos, câmera real ou redes neurais.",
+    "motor_blob": "56a45afac3ddef37ab678c7d1839ec50e18f3953",
+    "reference": "Refletir geometricamente os vértices da parte móvel no eixo dado, z fixo=-sign*0.0006, z móvel=sign*0.0006.",
+    "defect": "Na segunda face incrementar x do primeiro vértice em 0.11 e todos os z em sign*0.35. Defeito introduzido de propósito; não é erro detectado no ORIGAMI.",
+    "render": "256x256; fundo RGB 22,28,40; faces RGB 48,115,220 e 244,240,223; escala 115 px/unidade; centro (32,215), vistas (a,b,s) (0,0,1),(0,0,-1),(.30,.35,1). Ordenar pela profundidade média por face. Disparidade sintética 20/Z, Z=2-profundidade; reverse por projeção do gabarito analítico. Não é uma segunda captura independente física.",
+    "assertions": "4 verificações de discriminação nesta ferramenta",
+    "limits": [
+      "Não certifica ausência de colisões durante animação ou todos os modelos.",
+      "Não é treinamento neural nem alteração comprovada de pesos; registros são exemplos rotulados para uso posterior.",
+      "HIP não localizado: API 404."
+    ]
+  },
+  "labels": {
+    "reference": "geometria analítica",
+    "injected_defect": "controle negativo sintético; não é defeito real do produto"
+  },
+  "rows": [
+    {
+      "case": "vertical_vale",
+      "VOTRA_consistent_reference": [
+        9512,
+        9512
+      ],
+      "VOTRA_consistent_injected_defect": [
+        4582,
+        9512
+      ]
+    },
+    {
+      "case": "horizontal_montanha",
+      "VOTRA_consistent_reference": [
+        8120,
+        8120
+      ],
+      "VOTRA_consistent_injected_defect": [
+        8120,
+        2974
+      ]
+    },
+    {
+      "case": "diagonal_vale",
+      "VOTRA_consistent_reference": [
+        6786,
+        6786
+      ],
+      "VOTRA_consistent_injected_defect": [
+        0,
+        6786
+      ]
+    },
+    {
+      "case": "retangulo_vale",
+      "VOTRA_consistent_reference": [
+        9672,
+        9672
+      ],
+      "VOTRA_consistent_injected_defect": [
+        2558,
+        9672
+      ]
+    }
+  ],
+  "training_status": "candidatos rotulados; sem importação automática nem retreinamento"
+}

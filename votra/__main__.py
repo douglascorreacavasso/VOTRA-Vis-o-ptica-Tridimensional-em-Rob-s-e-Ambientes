@@ -14,6 +14,7 @@ from .calibration import StereoProfile
 from .optics import stereo_sensitivity
 from .dual_capture import DualCapture
 from .motion_check import MotionCheck
+from .relative_pose import RelativePose
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -60,6 +61,7 @@ def main():
     p.add_argument("--static-pair",action="store_true",help="Confirma cena estatica; nao ha sincronismo de hardware")
     p.add_argument("--max-pair-gap-ms",type=float,default=30.)
     p.add_argument("--fixed-camera",action="store_true")
+    p.add_argument("--relative-pose-static-scene",action="store_true",help="Pose relativa estereo; declara cena estatica e retificada")
     p.add_argument("--motion-check",action="store_true",help="Diagnostico de movimento dominante; nao prova camera fixa")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
@@ -75,6 +77,8 @@ def main():
         if a.right_camera<0 or int(a.source)==a.right_camera or not np.isfinite(a.max_pair_gap_ms) or a.max_pair_gap_ms<=0:
             p.error("Indices distintos e tolerancia positiva obrigatorios")
     elif a.static_pair:p.error("--static-pair exige --right-camera")
+    if a.relative_pose_static_scene and (a.mode!="stereo-sbs" or a.right_camera is not None or a.fixed_camera):
+        p.error("Pose relativa exige estereo sincronizado, cena estatica e sem --fixed-camera")
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -108,6 +112,7 @@ def main():
         fps=cap.get(cv2.CAP_PROP_FPS)
     clock=FrameClock(file_source=not dual and isinstance(source,str) and Path(source).is_file(),fps=fps)
     motion=MotionCheck() if a.motion_check else None
+    pose=RelativePose() if a.relative_pose_static_scene else None
     i=0;consecutive_rejects=0
     try:
         while True:
@@ -160,6 +165,8 @@ def main():
                 scene["calibration"]={"method":"chessboard_stereo_profile","size":list(profile.size),
                     "baseline_m":profile.baseline_m,"intrinsics":vars(profile.camera),
                     "rms_px":profile.data.get("rms_px"),"heldout_vertical_p95_px":profile.data.get("heldout_vertical_p95_px")}
+            if pose is not None:
+                scene['relative_pose']=pose.update(rgb,depth,camera,i)
             drawn=overlay(rgb,scene);i+=1
             if a.export_every and i%a.export_every==0: save(a.out,rgb,drawn,scene,z,camera)
             if not a.headless:

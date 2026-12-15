@@ -13,6 +13,7 @@ from .export_bundle import export_directory
 from .calibration import StereoProfile
 from .optics import stereo_sensitivity
 from .dual_capture import DualCapture
+from .motion_check import MotionCheck
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -59,6 +60,7 @@ def main():
     p.add_argument("--static-pair",action="store_true",help="Confirma cena estatica; nao ha sincronismo de hardware")
     p.add_argument("--max-pair-gap-ms",type=float,default=30.)
     p.add_argument("--fixed-camera",action="store_true")
+    p.add_argument("--motion-check",action="store_true",help="Diagnostico de movimento dominante; nao prova camera fixa")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
     p.add_argument("--max-frames",type=int,default=0)
@@ -105,6 +107,7 @@ def main():
             cap.release();p.exit(2,"Nao foi possivel abrir a fonte de video.\n")
         fps=cap.get(cv2.CAP_PROP_FPS)
     clock=FrameClock(file_source=not dual and isinstance(source,str) and Path(source).is_file(),fps=fps)
+    motion=MotionCheck() if a.motion_check else None
     i=0;consecutive_rejects=0
     try:
         while True:
@@ -136,6 +139,12 @@ def main():
                     depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
             scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
             clock.annotate(scene,tracking_time,time_source,arrival)
+            if motion is not None:
+                scene['image_motion']=motion.update(rgb)
+                if a.fixed_camera and scene['image_motion']['status']!='low_image_motion':
+                    scene['metric_velocity_gate']='blocked_by_image_motion_diagnostic'
+                    for track in scene['tracks']:
+                        for key in ('velocity_xyz_m_s','speed_m_s'):track[key]=None
             if pair_meta:
                 scene["pair_capture"]=pair_meta
                 scene["velocity_time_basis"]="unavailable_static_software_pair"

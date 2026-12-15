@@ -20,12 +20,14 @@ jobs:
       - run: python -m unittest discover -s tests -p test_media_mining.py -v
 
       - name: Actual GUI selection and media preview
-        run: xvfb-run -a python launch_vision.py --smoke-media
+        run: xvfb-run -a python launch_vision.py --smoke-media --screenshots-dir evidencias-interface
       - name: Real Portuguese ASR and OCR
         run: python -m vision_common.media_benchmark --out evidencias-media
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aula-ilustrada-evidencias
-          path: evidencias-media/
+          path: |
+            evidencias-media/
+            evidencias-interface/
           if-no-files-found: warn

@@ -26,16 +26,21 @@ def smoke(c):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--config",required=True)
-    p.add_argument("--smoke-tools",action="store_true");p.add_argument("--smoke-gui",action="store_true");p.add_argument("--smoke-media",action="store_true")
+    p.add_argument("--smoke-tools",action="store_true");p.add_argument("--smoke-gui",action="store_true");p.add_argument("--smoke-media",action="store_true");p.add_argument("--screenshots-dir",help="Capture actual smoke-test windows (Linux display)")
     a=p.parse_args();path,c=config(a.config)
     if a.smoke_tools:smoke(c);return
     import tkinter as tk
     from tkinter import ttk,messagebox,filedialog
     from .branding import profile,icon
     theme=profile(c["project"]);os.environ["VISION_PROJECT"]=c["project"]
-    root=tk.Tk();root.title(theme["title"]);root.geometry("1240x850");root.minsize(900,680)
-    from PIL import Image, ImageTk, ImageOps
-    brand_icon=ImageTk.PhotoImage(icon(c["project"],64));root.iconphoto(True,brand_icon)
+    root=tk.Tk();root.title(theme["title"]);root.geometry(f"{min(1240,root.winfo_screenwidth()-48)}x{min(850,root.winfo_screenheight()-96)}");root.minsize(800,600)
+    from PIL import Image, ImageOps
+    import base64,io
+    def tk_image(im):
+        # Tk 8.6 decodes PNG natively: avoids the platform-specific PIL._tkinter_finder in frozen builds.
+        buf=io.BytesIO();im.save(buf,format="PNG")
+        return tk.PhotoImage(data=base64.b64encode(buf.getvalue()).decode("ascii"),format="png")
+    brand_icon=tk_image(icon(c["project"],64));root.iconphoto(True,brand_icon)
     accent=theme["accent"];bg=theme["bg"];card=theme["card"];fg=theme["fg"];muted=theme["muted"]
     root.configure(bg=bg);style=ttk.Style(root);style.theme_use("clam")
     style.configure(".",background=bg,foreground=fg,font=("TkDefaultFont",10))
@@ -108,7 +113,7 @@ def main():
             if p.is_relative_to(base.resolve()) and p.is_file() and p!=state["preview_path"]:
                 try:
                     with Image.open(p) as im:thumb=ImageOps.contain(im.convert("RGB"),(460,250))
-                    state["preview_image"]=ImageTk.PhotoImage(thumb);state["preview_path"]=p
+                    state["preview_image"]=tk_image(thumb);state["preview_path"]=p
                     preview.configure(image=state["preview_image"],text="")
                 except (OSError,ValueError):pass
         if r["stage"]=="reading":
@@ -161,6 +166,13 @@ def main():
     button_side="left" if theme["layout"]=="bench" else "top"
     ttk.Button(buttons,text="Ajuda",command=lambda:launch(True)).pack(side=button_side,fill="x",pady=3)
     ttk.Button(buttons,text="Executar",command=launch).pack(side=button_side,padx=4,pady=3,fill="x")
+    def screenshot(win,name):
+        if not a.screenshots_dir:return
+        from PIL import ImageGrab
+        win.update_idletasks();win.update()
+        p=Path(a.screenshots_dir);p.mkdir(parents=True,exist_ok=True)
+        x,y=win.winfo_rootx(),win.winfo_rooty()
+        ImageGrab.grab(bbox=(x,y,x+win.winfo_width(),y+win.winfo_height())).save(p/(name+".png"))
     def media_dialog(test_file=None,test_dest=None):
         if state["proc"] is not None:return
         win=tk.Toplevel(root);win.title("Processar vídeos e fotos");win.geometry("940x610");win.transient(root);win.configure(bg=bg);win.grab_set();win.iconphoto(True,brand_icon)
@@ -190,7 +202,7 @@ def main():
                     try:_,arr=next(gen)
                     finally:gen.close()
                     img=ImageOps.contain(Image.fromarray(arr[:,:,::-1]),(230,150))
-                thumb.image=ImageTk.PhotoImage(img);thumb.configure(image=thumb.image,text="")
+                thumb.image=tk_image(img);thumb.configure(image=thumb.image,text="")
             except Exception:thumb.configure(image="",text="Prévia indisponível")
         listing.bind("<<ListboxSelect>>",show_thumbnail)
         bar=ttk.Frame(panel);bar.pack(fill="x",pady=6)
@@ -231,7 +243,7 @@ def main():
         start_button=ttk.Button(panel,text="Iniciar mineração e gerar documentos",command=start,style="Accent.TButton");start_button.pack(anchor="e",pady=10)
         if test_file is not None:
             add([str(test_file)]);listing.selection_set(0);show_thumbnail();assert thumb.cget("image")
-            only.set(True);win.update_idletasks();start_button.invoke()
+            only.set(True);win.update_idletasks();screenshot(win,"02-importacao");start_button.invoke()
         return win
     if "vision_common.media_mining" in c["tools"].values():
         media_button=ttk.Button(buttons,text="Processar vídeos e fotos",command=media_dialog,style="Accent.TButton");media_button.pack(side=button_side,padx=4,pady=8,fill="x")
@@ -253,7 +265,7 @@ def main():
         try:
             with tempfile.TemporaryDirectory(prefix="vision-gui-test-") as tmp:
                 p=Path(tmp)/"foto.png";Image.new("RGB",(120,80),"white").save(p)
-                root.update_idletasks();root.update();media_dialog(test_file=p,test_dest=tmp)
+                root.update_idletasks();root.update();screenshot(root,"01-painel");media_dialog(test_file=p,test_dest=tmp)
                 deadline=time.monotonic()+120
                 while state["proc"] is not None and time.monotonic()<deadline:
                     root.update();time.sleep(.05)
@@ -261,7 +273,7 @@ def main():
                 refresh_progress();root.update_idletasks()
                 assert progress_value.get()==100 and state["preview_image"] is not None
                 assert (Path(state["output"])/"000001"/"aula.docx").is_file()
-                print("GUI media selection, processing, preview and DOCX: PASS",flush=True)
+                screenshot(root,"03-resultados");print("GUI media selection, processing, preview and DOCX: PASS",flush=True)
         finally:root.destroy()
     elif a.smoke_gui:
         try:

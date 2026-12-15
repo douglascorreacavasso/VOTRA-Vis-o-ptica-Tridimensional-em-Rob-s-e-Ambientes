@@ -1,4 +1,8 @@
 from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+from votra.__main__ import save
+from votra.cena3d import Camera
 from tempfile import TemporaryDirectory
 import unittest
 from votra.export_bundle import export_directory, verify_bundle
@@ -48,6 +52,25 @@ class BundleTests(unittest.TestCase):
             self.assertTrue(verify_bundle(first))
             (second / "extra.txt").write_text("unexpected")
             self.assertFalse(verify_bundle(second))
+
+    def test_actual_metric_export(self):
+        with TemporaryDirectory() as root:
+            rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+            z = np.full((16, 16), 2., dtype=np.float32)
+            save(root, rgb, rgb, {"mode": "metric_calibrated"}, z, Camera(100, 100, 8, 8))
+            folder, = Path(root).iterdir()
+            self.assertTrue(verify_bundle(folder))
+            self.assertTrue((folder / "cena.ply").is_file())
+            self.assertTrue((folder / "z_m.npy").is_file())
+            self.assertFalse((folder / "relative.npy").exists())
+
+    def test_actual_export_image_write_failure(self):
+        with TemporaryDirectory() as root:
+            rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+            with patch("votra.__main__.cv2.imwrite", return_value=False):
+                with self.assertRaises(OSError):
+                    save(root, rgb, rgb, {"mode": "unknown"}, None, None)
+            self.assertEqual(list(Path(root).iterdir()), [])
 
 
 if __name__ == "__main__":

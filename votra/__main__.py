@@ -9,6 +9,7 @@ import numpy as np
 from .cena3d import Camera, project_depth
 from .visao3d import MonocularDepth
 from .engine import Detector, Engine, depth_for_pair, overlay
+from .timebase import FrameClock
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -70,6 +71,8 @@ def main():
     cap=cv2.VideoCapture(source)
     if not cap.isOpened():
         cap.release();p.exit(2,"Nao foi possivel abrir a fonte de video.\n")
+    clock=FrameClock(file_source=isinstance(source,str) and Path(source).is_file(),
+                     fps=cap.get(cv2.CAP_PROP_FPS))
     i=0
     try:
         while True:
@@ -77,13 +80,16 @@ def main():
             if not ok:
                 if i==0: raise RuntimeError("Fonte sem quadros")
                 print("Fim ou interrupcao da fonte; captura encerrada.",flush=True);break
+            arrival=time.monotonic()
+            tracking_time,time_source=clock.sample(i,arrival)
             rgb=cv2.cvtColor(frame,cv2.COLOR_BGR2RGB);depth=None
             if a.mode=="stereo-sbs":
                 if rgb.shape[1]%2: raise ValueError("Quadro estereo deve ter largura par")
                 left,right=np.split(rgb,2,axis=1)
                 rgb=np.ascontiguousarray(left)
                 depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
-            scene,z=engine.process(rgb,time.monotonic(),depth=depth,camera=camera)
+            scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
+            clock.annotate(scene,tracking_time,time_source,arrival)
             drawn=overlay(rgb,scene);i+=1
             if a.export_every and i%a.export_every==0: save(a.out,rgb,drawn,scene,z,camera)
             if not a.headless:

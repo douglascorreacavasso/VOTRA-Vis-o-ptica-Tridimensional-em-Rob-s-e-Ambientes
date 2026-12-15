@@ -15,6 +15,7 @@ from .optics import stereo_sensitivity
 from .dual_capture import DualCapture
 from .motion_check import MotionCheck
 from .relative_pose import RelativePose
+from .local_map import LocalMap
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -61,6 +62,7 @@ def main():
     p.add_argument("--static-pair",action="store_true",help="Confirma cena estatica; nao ha sincronismo de hardware")
     p.add_argument("--max-pair-gap-ms",type=float,default=30.)
     p.add_argument("--fixed-camera",action="store_true")
+    p.add_argument("--map-out",help="Salvar mapa local novo ao encerrar; exige pose relativa e cena estatica")
     p.add_argument("--relative-pose-static-scene",action="store_true",help="Pose relativa estereo; declara cena estatica e retificada")
     p.add_argument("--motion-check",action="store_true",help="Diagnostico de movimento dominante; nao prova camera fixa")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
@@ -79,6 +81,8 @@ def main():
     elif a.static_pair:p.error("--static-pair exige --right-camera")
     if a.relative_pose_static_scene and (a.mode!="stereo-sbs" or a.right_camera is not None or a.fixed_camera):
         p.error("Pose relativa exige estereo sincronizado, cena estatica e sem --fixed-camera")
+    if a.map_out and (not a.relative_pose_static_scene or Path(a.map_out).exists()):
+        p.error('--map-out exige --relative-pose-static-scene e pasta nova')
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -113,6 +117,7 @@ def main():
     clock=FrameClock(file_source=not dual and isinstance(source,str) and Path(source).is_file(),fps=fps)
     motion=MotionCheck() if a.motion_check else None
     pose=RelativePose() if a.relative_pose_static_scene else None
+    local_map=LocalMap() if a.map_out else None
     i=0;consecutive_rejects=0
     try:
         while True:
@@ -167,6 +172,8 @@ def main():
                     "rms_px":profile.data.get("rms_px"),"heldout_vertical_p95_px":profile.data.get("heldout_vertical_p95_px")}
             if pose is not None:
                 scene['relative_pose']=pose.update(rgb,depth,camera,i)
+                if local_map is not None:
+                    scene['local_map']=local_map.update(rgb,depth,camera,i,scene['relative_pose'])
             drawn=overlay(rgb,scene);i+=1
             if a.export_every and i%a.export_every==0: save(a.out,rgb,drawn,scene,z,camera)
             if not a.headless:
@@ -175,6 +182,12 @@ def main():
                 if key in (27,ord("q")): break
                 if key==ord("s"): save(a.out,rgb,drawn,scene,z,camera)
             if a.max_frames and i>=a.max_frames: break
+        if local_map is not None:
+            if local_map.trajectory:
+                local_map.export(a.map_out)
+                print('Mapa local salvo:',a.map_out,flush=True)
+            else:
+                print('Nenhuma observacao metrica aceita; mapa nao salvo.',flush=True)
     finally:
         cap.release()
         if not a.headless: cv2.destroyAllWindows()

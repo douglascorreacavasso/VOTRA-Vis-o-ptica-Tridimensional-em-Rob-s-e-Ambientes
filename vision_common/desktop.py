@@ -15,6 +15,7 @@ def config(path):
 def command(c,name,args):
     if name not in c["tools"] or not isinstance(args,list) or any(not isinstance(x,str) or "\x00" in x for x in args):raise ValueError("Choose a listed tool and JSON array of string arguments")
     module=c["tools"][name]
+    if getattr(sys,"frozen",False):return [sys.executable,"--tool",module,*args]
     return [sys.executable,"-m",module,*args]
 
 def smoke(c):

@@ -1,0 +1,54 @@
+name: Vision native CPU installer candidate
+on:
+  push:
+    branches: ['ptsa/visao-20261215']
+    paths: ['vision_native.py','build_vision_native.py','validate_vision_native.py','vision-desktop.json','.github/workflows/vision-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compiler)) { choco install innosetup --no-progress -y; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+      - run: python -m pip install -r requirements-vision-desktop.txt "pyinstaller>=6.10,<7"
+      - name: Build standalone CPU installer
+        run: python build_vision_native.py
+      - name: Validate installed executable on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python validate_vision_native.py
+      - name: Validate installed executable
+        if: runner.os != 'Linux'
+        run: python validate_vision_native.py
+      - name: Publish tested native installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-installer-${{ matrix.os }}
+          path: |
+            native-release/
+            native-evidence/
+          if-no-files-found: error
+      - name: Preserve failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-diagnostics-${{ matrix.os }}
+          path: |
+            native-evidence/
+            native-build/work/**/warn-*.txt
+          if-no-files-found: warn

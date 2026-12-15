@@ -19,6 +19,7 @@ class LocalMap:
         self.shape=None
         self.stopped=None
         self.trajectory=[]
+        self.revisit_reports=[]
 
     def update(self,rgb,depth,camera,frame_id,relative):
         if self.stopped:return self.summary()
@@ -74,7 +75,7 @@ class LocalMap:
             shared=self.memory.export_ply(tmp/"multivista.ply",2)
             report=dict(self.summary(),map_id=self.memory.map_id,voxel_m=self.memory.voxel_m,
                         observed_voxels=n,multiple_view_voxels=shared,trajectory=self.trajectory,
-                        resume_live_mapping=False)
+                        resume_live_mapping=False,revisit_diagnostics=self.revisit_reports)
             (tmp/"mapa.json").write_text(json.dumps(report,indent=2,allow_nan=False),encoding="utf-8")
             if out.exists():raise FileExistsError(out)
             tmp.rename(out)

@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-15",
+  "source": {
+    "path": "votra/optics.py",
+    "blob": "b78f2c30199cf3171b8d76208b4596dfe1014623",
+    "verified": "git hash-object da cópia executada coincide com o blob do GitHub"
+  },
+  "runtime": {
+    "opencv": "4.13.0",
+    "numpy": "2.3.5"
+  },
+  "summary": {
+    "clear": {
+      "n": 48,
+      "low_contrast": 12,
+      "low_detail_or_blur": 0,
+      "laplacian_mean": 609.624091,
+      "contrast_mean": 85.291667
+    },
+    "low_contrast": {
+      "n": 48,
+      "low_contrast": 48,
+      "low_detail_or_blur": 48,
+      "laplacian_mean": 2.290444,
+      "contrast_mean": 4.75
+    },
+    "blur": {
+      "n": 48,
+      "low_contrast": 0,
+      "low_detail_or_blur": 48,
+      "laplacian_mean": 0.681678,
+      "contrast_mean": 45
+    }
+  },
+  "interpretation": "12/48 contornos nítidos receberam aviso de contraste global baixo; traços esparsos podem ocupar menos de 5% dos pixels. Aviso global não demonstra defeito de malha. O aviso de detalhe baixo separou os casos nítidos dos degradados neste conjunto sintético; não generalizar para fotos reais.",
+  "training": "experience_only_no_neural_weights_updated",
+  "scope": "144 quadros sintéticos de 4 contornos, 12 ângulos e 3 condições; não é avaliação física."
+}

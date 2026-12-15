@@ -50,3 +50,9 @@ A memória de sessão registra últimas caixas observadas e eventos de desaparec
 
 ## Continuidade — pacotes de evidência verificáveis
 Os comandos S e --export-every continuam exportando os mesmos arquivos, agora em uma pasta temporária local que só recebe o nome final após escrita completa e criação de manifesto.json (tamanho e SHA-256 por arquivo). Falhas de gravação não publicam pacote parcial; uma interrupção abrupta do processo pode deixar uma pasta oculta .votra-incomplete-* que não é um resultado aprovado. Não há sincronização em nuvem nem exclusão de pacotes anteriores. Verifique um pacote com python -m votra.export_bundle resultados/ID. Código de saída 0 confirma integridade local dos arquivos, não exatidão de medidas, autenticidade, assinatura ou proteção contra adulteração coordenada do manifesto. O formato JSON/PLY anterior permanece; manifesto é aditivo.
+
+
+## Varredura óptica ampliada (proposta V0.4)
+    python -m votra --source 0 --tiles --tile-grid 3 --threshold 0.65
+
+Grades 2/3/4: 4/9/16 recortes sobrepostos além da imagem inteira. Registra origem das detecções, evita duplicatas de caixas cortadas nas bordas internas, inclui tamanho aparente, ângulo quando há intrínsecos, exposição, contraste, nitidez heurística e tempos internos do motor. Mais recortes custam mais inferências e não recuperam detalhe inexistente. Os indicadores não são probabilidades calibradas nem FPS de ponta a ponta. No estéreo, stereo_sensitivity_m_per_half_px é a sensibilidade teórica da profundidade a 0,5 pixel de erro, não intervalo de confiança ou precisão real. A validação em câmeras físicas continua necessária.

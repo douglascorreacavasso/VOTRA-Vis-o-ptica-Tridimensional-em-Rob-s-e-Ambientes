@@ -11,6 +11,7 @@ from .engine import Detector, Engine, depth_for_pair, overlay
 from .timebase import FrameClock
 from .export_bundle import export_directory
 from .calibration import StereoProfile
+from .optics import stereo_sensitivity
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -51,6 +52,8 @@ def main():
     p.add_argument("--disparities",type=int,default=96)
     p.add_argument("--download-models",action="store_true")
     p.add_argument("--tiles",action="store_true",help="Mais detalhe, maior custo")
+    p.add_argument("--tile-grid",type=int,choices=[2,3,4],default=2)
+    p.add_argument("--threshold",type=float,default=.65)
     p.add_argument("--fixed-camera",action="store_true")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
@@ -59,6 +62,7 @@ def main():
     p.add_argument("--export-every",type=int,default=0)
     a=p.parse_args()
     if a.max_frames<0 or a.export_every<0: p.error("Contagens nao podem ser negativas")
+    if not np.isfinite(a.threshold) or not 0<a.threshold<=1:p.error('Limiar deve estar em (0,1]')
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -78,7 +82,7 @@ def main():
             raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
         p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
-    engine=Engine(detector,mono,a.tiles,a.fixed_camera,segment=a.segment)
+    engine=Engine(detector,mono,a.tiles,a.fixed_camera,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
     source=int(a.source) if a.source.isdecimal() else a.source
     cap=cv2.VideoCapture(source)
     if not cap.isOpened():
@@ -105,6 +109,11 @@ def main():
                     depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
             scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
             clock.annotate(scene,tracking_time,time_source,arrival)
+            if a.mode=="stereo-sbs":
+                baseline=profile.baseline_m if profile else a.baseline_m
+                for region in scene["regions"]:
+                    z0=region["distance_m"]
+                    region["stereo_sensitivity_m_per_half_px"]=stereo_sensitivity(z0,camera.fx,baseline) if z0 is not None else None
             if profile:
                 scene["calibration"]={"method":"chessboard_stereo_profile","size":list(profile.size),
                     "baseline_m":profile.baseline_m,"intrinsics":vars(profile.camera),

@@ -1,0 +1,38 @@
+{
+  "schema": "origami-auxiliary-experience/1",
+  "date": "2026-12-15",
+  "origin": {
+    "repository": "douglascorreacavasso/ORIGAMI",
+    "run": 49637112938,
+    "auditJob": 152873699340
+  },
+  "results": {
+    "source_html_sha256": "323fa87165edec4c248cd9c0bc37162e2c5cf5d5db0dddff5882487c665b630f",
+    "auxiliary_git_blobs": {
+      "cis": "475107df251b3f4d946dc021a8a860df1c12117c",
+      "ota": "d11ef5f48809f786858db5e317e92ba3dec92a1b",
+      "votra": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+      "mrc": "0b10325acfb8c539d47c2f639ea50f006fae5da0"
+    },
+    "count": 45,
+    "processed": 45,
+    "segmentation_failures": 0,
+    "training": false,
+    "mrc_integrated": true,
+    "hip_executed": false
+  },
+  "geometryExternal": {
+    "testedReferences": 39,
+    "improvedProposals": 28,
+    "newSolidCandidates": 9,
+    "criticalBefore": 155,
+    "criticalAfter": 96,
+    "scope": "Resultados do motor ORIGAMI; não atribuir às redes auxiliares."
+  },
+  "training": {
+    "executed": false,
+    "weightsChanged": false,
+    "reason": "Sem rótulos humanos validados; experiência de execução, não atualização de rede."
+  },
+  "role": "Auditoria regional; profundidade métrica não medida"
+}

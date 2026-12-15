@@ -1,0 +1,18 @@
+{
+  "project": "VOTRA",
+  "python_paths": [
+    "."
+  ],
+  "code_dirs": [
+    "votra",
+    "vision_common"
+  ],
+  "tools": {
+    "Visão e rastreamento": "votra",
+    "Grafo de poses": "votra.pose_graph",
+    "Classificação de materiais": "vision_common.material",
+    "Experiências verificadas": "vision_common.experience",
+    "Cobertura 360": "vision_common.coverage",
+    "Teste 4K/8K": "vision_common.hires"
+  }
+}

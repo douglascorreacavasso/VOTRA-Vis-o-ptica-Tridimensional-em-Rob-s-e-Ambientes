@@ -1,0 +1,52 @@
+import unittest
+import numpy as np
+from votra.engine import describe_objects, detect_multiscale, Engine
+from votra.cena3d import Camera
+from votra.ocrota_depth import metric_depth
+from votra.ocrota_quality import cross_check
+
+class Stub:
+    def predict(self,rgb,threshold=.65):
+        return [dict(label="chair",score=.9,xyxy=[8,8,24,24])]
+
+class Tests(unittest.TestCase):
+    def setUp(self):
+        self.rgb=np.zeros((32,32,3),np.uint8)
+        self.d=Stub().predict(self.rgb)
+        self.cam=Camera(100,100,16,16)
+    def test_no_fake_meters(self):
+        r=describe_objects(self.rgb,self.d,relative=np.arange(1024).reshape(32,32))["regions"][0]
+        self.assertIsNone(r["distance_m"])
+        self.assertIsNotNone(r["relative_nearness"])
+    def test_metric(self):
+        r=describe_objects(self.rgb,self.d,depth=np.full((32,32),2.),camera=self.cam)["regions"][0]
+        self.assertEqual(r["distance_m"],2.)
+        self.assertEqual(r["center_xyz_m"][2],2.)
+    def test_missing_and_mixed_depth(self):
+        z=np.full((32,32),np.nan)
+        r=describe_objects(self.rgb,self.d,depth=z,camera=self.cam)["regions"][0]
+        self.assertIsNone(r["distance_m"])
+        z[:,:16]=1.;z[:,16:]=3.
+        r=describe_objects(self.rgb,self.d,depth=z,camera=self.cam)["regions"][0]
+        self.assertEqual(r["depth_status"],"mixed_depth")
+        self.assertIsNone(r["distance_m"])
+    def test_no_calibration(self):
+        with self.assertRaises(ValueError):
+            describe_objects(self.rgb,self.d,depth=np.ones((32,32)))
+    def test_tracking(self):
+        e=Engine(Stub())
+        a,_=e.process(self.rgb,1.)
+        b,_=e.process(self.rgb,2.)
+        self.assertEqual(a["tracks"][0]["track_id"],b["tracks"][0]["track_id"])
+    def test_stereo_formula_and_crosscheck(self):
+        f=np.full((5,8),2.,np.float32)
+        r=f.copy();r[2,2]=5
+        checked=cross_check(f,r)
+        z=metric_depth(checked,100,.1)
+        self.assertTrue(np.isnan(z[2,4]))
+        self.assertAlmostEqual(float(z[1,5]),5.)
+    def test_tiled(self):
+        rows=detect_multiscale(Stub(),np.zeros((180,180,3),np.uint8),True)
+        self.assertEqual(len(rows),4)
+
+if __name__=="__main__": unittest.main()

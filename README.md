@@ -1,0 +1,28 @@
+# VOTRA — Visão Óptica Tridimensional em Robôs e Ambientes
+**V0.1.0 — primeiro protótipo local.** Autor: Douglas Corrêa Cavasso.
+
+Visão computacional do ambiente físico, não da tela. Reconhecimento de objetos próximos e distantes, posição, profundidade, movimento e relações espaciais, com abstenção quando não há evidência. VOTRA é independente de OTA e OCROTA, com código dos motores preservado (ORIGEM.md).
+
+## Instalação e execução
+Python 3.11 recomendado. Windows: executar instalar.bat, depois iniciar.bat. Linux/macOS: sh instalar.sh; sh iniciar.sh. São scripts, não instaladores empacotados. A primeira execução baixa os pesos DETR e Depth Anything V2; as próximas podem operar offline via comando Python sem --download-models. CUDA é usada apenas quando o PyTorch instalado a detecta; a instalação de CUDA depende da máquina.
+
+    python -m votra --source 0 --download-models
+    python -m votra --source 1 --tiles
+    python -m votra --source video.mp4 --headless --max-frames 30 --export-every 10
+    python -m votra --source rtsp://CAMERA/STREAM
+    python -m votra --source stereo.mp4 --mode stereo-sbs --intrinsics 700 700 320 240 --baseline-m 0.12
+
+Use o Python do ambiente virtual. O exemplo estéreo tem números ilustrativos: substitua pela calibração real da metade esquerda de um stream sincronizado e retificado. Não use duas câmeras quaisquer sem calibração. O modo rgb detecta sem profundidade. Q/Esc encerra, S exporta antes/depois, mapa de profundidade, JSON e PLY quando há profundidade métrica. Nenhum quadro é salvo automaticamente sem --export-every ou S. Não compartilhe URLs com credenciais.
+
+## Motor inicial
+- USB, arquivo e streams de rede que o backend OpenCV instalado consiga decodificar.
+- DETR com classes pré-treinadas; varredura opcional em blocos sobrepostos para objetos pequenos. Não identifica todas as categorias do mundo nem inventa rótulos para objetos não detectados.
+- Profundidade monocular relativa OTA; estéreo OCROTA com verificação esquerda-direita e escala calibrada.
+- Distância Z óptica estimada em superfície central da caixa, não distância exata do objeto inteiro. Dispersão e cobertura insuficientes retornam desconhecido. Sem metros no modo monocular.
+- IDs temporários e relações espaciais OTA. Relações de oclusão são hipóteses; proximidade de centros não comprova contato. Métrica de movimento só com câmera fixa explicitamente indicada.
+- Processamento sequencial, sem garantia de FPS em hardware desconhecido. Não há identificação biométrica, gravação automática padrão nem acionamento de robôs.
+
+## Próximos marcos
+Calibrador, suporte a pares independentes sincronizados, RGB-D/ToF/LiDAR, ONVIF e SDKs específicos; segmentação por instância e reconhecimento aberto, pose e mapa persistente, fusão multicâmera, oclusões e interações verificadas, interface desktop e instaladores. Validar erros em distâncias medidas (1/3/5/10 m e conforme alcance óptico), diferentes lentes, luz e movimento. A V0.1 não tem medições reais de precisão, compatibilidade universal ou benchmark de hardware. Testes sintéticos: python -m unittest discover -s tests -v.
+
+Contato: perfil GitHub do autor. O index é somente vitrine, não solicita acesso à câmera.

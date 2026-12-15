@@ -15,6 +15,8 @@ class LocalMap:
         self.stride=stride
         self.last=None
         self.world=None
+        self.camera=None
+        self.shape=None
         self.stopped=None
         self.trajectory=[]
 
@@ -31,6 +33,8 @@ class LocalMap:
         if self.last is None:
             world=np.eye(4)
         else:
+            if camera!=self.camera or rgb.shape!=self.shape:
+                self.stopped='calibration_or_resolution_changed';return self.summary()
             if (frame_id!=self.last+1 or relative.get("reference_frame")!=self.last or
                 relative.get("current_frame")!=frame_id or relative.get("accepted") is not True or
                 relative.get("status")!="candidate_relative_pose"):
@@ -46,6 +50,7 @@ class LocalMap:
         except OverflowError:
             self.stopped="capacity_reached";return self.summary()
         self.world,self.last=world,frame_id
+        self.camera,self.shape=camera,rgb.shape
         self.trajectory.append(dict(frame=frame_id,world_from_camera=world.tolist()))
         return self.summary()
 

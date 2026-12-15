@@ -12,3 +12,5 @@ Snapshots de codigo dos projetos do mesmo autor; import local, sem dependencia d
 - votra/ocrota_depth.py <- OCROTA/visao3d.py (blob 44ef90d62550fb9da86f4bffe9ea2e7a981983e7)
 
 OCROTA: import relativo ajustado em ocrota_quality.py. Modulos de semantica e pose OTA preservados para integracao futura; o fluxo ao vivo V0.1 usa rastreamento e grafo, e profundidade monocular OTA ou estereo OCROTA.
+
+Rodadas PTSA: fusao3d.py e memoria3d.py reaproveitam OTA/ota/fusao3d.py e OTA/ota/memoria3d.py no commit a6b10695f9444786974fb4226a6f607400f9e97f (comentário PLY adaptado). relative_pose.py integra pose3d.py; local_map.py usa memória e fusão, com interrupção em falha de encadeamento. Snapshots locais não sincronizam automaticamente; revisar divergências antes de atualização.

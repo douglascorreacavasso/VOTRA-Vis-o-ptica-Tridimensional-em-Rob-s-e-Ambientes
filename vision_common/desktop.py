@@ -31,18 +31,20 @@ def main():
     if a.smoke_tools:smoke(c);return
     import tkinter as tk
     from tkinter import ttk,messagebox,filedialog
-    root=tk.Tk();root.title(c["project"]+" | Visão local");root.geometry("1080x790");root.minsize(800,620)
+    from .branding import profile,icon
+    theme=profile(c["project"]);os.environ["VISION_PROJECT"]=c["project"]
+    root=tk.Tk();root.title(theme["title"]);root.geometry("1240x850");root.minsize(900,680)
     from PIL import Image, ImageTk, ImageOps
-    accent={"OTA":"#56dbff","OCROTA":"#67efb1","VOTRA":"#c4a6ff"}[c["project"]]
-    bg="#101b2b";card="#1b2c40";fg="#edf5ff"
+    brand_icon=ImageTk.PhotoImage(icon(c["project"],64));root.iconphoto(True,brand_icon)
+    accent=theme["accent"];bg=theme["bg"];card=theme["card"];fg=theme["fg"];muted=theme["muted"]
     root.configure(bg=bg);style=ttk.Style(root);style.theme_use("clam")
     style.configure(".",background=bg,foreground=fg,font=("TkDefaultFont",10))
     style.configure("TFrame",background=bg)
     style.configure("TLabel",background=bg,foreground=fg)
     style.configure("TButton",background=card,foreground=fg,padding=7)
-    style.map("TButton",background=[("active","#30465d"),("disabled","#172331")])
+    style.map("TButton",background=[("active",theme["panel"]),("disabled",bg)])
     style.configure("Accent.TButton",background=accent,foreground="#08121e",padding=8)
-    style.map("Accent.TButton",background=[("active","#b2e8ff")])
+    style.map("Accent.TButton",background=[("active",theme["second"])])
     style.configure("TCombobox",fieldbackground=card,foreground=fg,background=card)
     style.map("TCombobox",fieldbackground=[("readonly",card)],foreground=[("readonly",fg)])
     style.configure("TCheckbutton",background=bg,foreground=fg)
@@ -51,28 +53,45 @@ def main():
     root.option_add("*TCombobox*Listbox.background",card)
     root.option_add("*TCombobox*Listbox.foreground",fg)
     root.option_add("*TCombobox*Listbox.selectBackground","#35546c")
-    frame=ttk.Frame(root,padding=18);frame.pack(fill="both",expand=True)
-    ttk.Label(frame,text=c["project"]+" — laboratório visual",font=("TkDefaultFont",18,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Ferramentas locais • argumentos explícitos • nenhum sensor inicia automaticamente").pack(anchor="w",pady=6)
+    frame=ttk.Frame(root,padding=20);frame.pack(fill="both",expand=True)
+    header=ttk.Frame(frame);header.pack(fill="x",pady=(0,16))
+    ttk.Label(header,image=brand_icon).pack(side="left",padx=(0,14))
+    brand_text=ttk.Frame(header);brand_text.pack(side="left")
+    ttk.Label(brand_text,text=theme["tag"],foreground=accent,font=("TkDefaultFont",10,"bold")).pack(anchor="w")
+    ttk.Label(brand_text,text=theme["title"],font=("TkDefaultFont",22,"bold")).pack(anchor="w")
+    ttk.Label(brand_text,text=theme["desc"],foreground=muted).pack(anchor="w")
+    ttk.Label(header,text="●  MODO LOCAL",foreground=accent).pack(side="right",anchor="n")
+    body=ttk.Frame(frame);body.pack(fill="both",expand=True)
+    controls=ttk.Frame(body,padding=12);workspace=ttk.Frame(body,padding=12)
+    if theme["layout"]=="bench":
+        controls.pack(side="top",fill="x");workspace.pack(side="top",fill="both",expand=True)
+    elif theme["layout"]=="command":
+        controls.pack(side="right",fill="y");workspace.pack(side="left",fill="both",expand=True)
+    else:
+        controls.pack(side="left",fill="y");workspace.pack(side="right",fill="both",expand=True)
+    ttk.Label(controls,text={"sidebar":"01  /  FERRAMENTAS","bench":"01  /  BANCADA DE OPERAÇÕES","command":"01  /  CONTROLE DE MISSÃO"}[theme["layout"]],foreground=accent,font=("TkDefaultFont",11,"bold")).pack(anchor="w",pady=(0,8))
     selected=tk.StringVar(value=next(iter(c["tools"])))
-    combo=ttk.Combobox(frame,textvariable=selected,values=list(c["tools"]),state="readonly");combo.pack(fill="x")
-    ttk.Label(frame,text='Argumentos em lista JSON (ex.: ["imagem.png", "--out", "resultado.json"]). Use Ajuda para consultar opções.').pack(anchor="w",pady=5)
-    entry=tk.Text(frame,height=3,bg=card,fg=fg,insertbackground=fg,relief="flat");entry.insert("1.0","[]");entry.pack(fill="x")
-    status=tk.StringVar(value="Pronto");ttk.Label(frame,textvariable=status).pack(anchor="w",pady=5)
+    combo=ttk.Combobox(controls,textvariable=selected,values=list(c["tools"]),state="readonly");combo.pack(fill="x")
+    ttk.Label(controls,text='Parâmetros avançados (JSON)',foreground=muted).pack(anchor="w",pady=(10,4))
+    entry=tk.Text(controls,height=3,width=30,bg=card,fg=fg,insertbackground=fg,relief="flat");entry.insert("1.0","[]");entry.pack(fill="x")
+    status=tk.StringVar(value="Pronto");ttk.Label(workspace,textvariable=status,foreground=accent,font=("TkDefaultFont",14,"bold")).pack(anchor="w",pady=5)
     progress_label=tk.StringVar(value="Nenhuma mineração ativa")
-    ttk.Label(frame,textvariable=progress_label,foreground=accent).pack(anchor="w",pady=(6,2))
+    ttk.Label(workspace,textvariable=progress_label,foreground=accent).pack(anchor="w",pady=(6,2))
     progress_value=tk.DoubleVar(value=0)
-    ttk.Progressbar(frame,variable=progress_value,maximum=100).pack(fill="x",pady=(0,8))
-    result_panel=ttk.Frame(frame);result_panel.pack(fill="both",expand=True)
-    result_panel.columnconfigure(0,weight=1);result_panel.columnconfigure(1,weight=1);result_panel.rowconfigure(1,weight=1)
-    ttk.Label(result_panel,text="Última evidência visual",foreground=accent).grid(row=0,column=0,sticky="w")
-    ttk.Label(result_panel,text="Último trecho transcrito / OCR",foreground=accent).grid(row=0,column=1,sticky="w",padx=12)
-    preview=ttk.Label(result_panel,text="As imagens aparecerão durante a mineração.",anchor="center")
+    ttk.Progressbar(workspace,variable=progress_value,maximum=100).pack(fill="x",pady=(0,8))
+    result_panel=ttk.Frame(workspace);result_panel.pack(fill="both",expand=True)
+    stacked=theme["layout"]!="sidebar"
+    result_panel.columnconfigure(0,weight=2);result_panel.columnconfigure(1,weight=0 if stacked else 1)
+    result_panel.rowconfigure(1,weight=3 if stacked else 1)
+    if stacked:result_panel.rowconfigure(3,weight=1)
+    ttk.Label(result_panel,text="02  /  EVIDÊNCIA VISUAL",foreground=accent,font=("TkDefaultFont",11,"bold")).grid(row=0,column=0,sticky="w")
+    ttk.Label(result_panel,text="03  /  FALA E OCR",foreground=accent,font=("TkDefaultFont",11,"bold")).grid(row=2 if stacked else 0,column=0 if stacked else 1,sticky="w",padx=0 if stacked else 12)
+    preview=tk.Label(result_panel,text="Aguardando evidência visual",bg=theme["panel"],fg=muted,anchor="center")
     preview.grid(row=1,column=0,sticky="nsew",pady=5)
-    live=tk.Text(result_panel,height=8,wrap="word",state="disabled",bg=card,fg=fg,relief="flat")
-    live.grid(row=1,column=1,sticky="nsew",padx=(12,0),pady=5)
-    ttk.Label(frame,text="Registro de execução").pack(anchor="w",pady=(5,0))
-    log=tk.Text(frame,height=5,wrap="word",state="disabled",bg=card,fg=fg,relief="flat");log.pack(fill="x")
+    live=tk.Text(result_panel,height=4 if stacked else 8,width=24,wrap="word",state="disabled",bg=card,fg=fg,relief="flat",padx=10,pady=10)
+    live.grid(row=3 if stacked else 1,column=0 if stacked else 1,sticky="nsew",padx=0 if stacked else (12,0),pady=5)
+    ttk.Label(workspace,text="04  /  REGISTRO DE EXECUÇÃO",foreground=muted).pack(anchor="w",pady=(5,0))
+    log=tk.Text(workspace,height=4,wrap="word",state="disabled",bg=card,fg=fg,relief="flat");log.pack(fill="x")
     state={"proc":None,"file":None,"selection":None,"output":None,"preview_path":None,"preview_image":None,"last_progress":None}
     def refresh_progress():
         if state["output"] is None:return
@@ -138,21 +157,23 @@ def main():
         except Exception as exc:
             if selection:Path(selection).unlink(missing_ok=True)
             messagebox.showerror("Erro",str(exc))
-    buttons=ttk.Frame(frame);buttons.pack(fill="x",pady=8)
-    ttk.Button(buttons,text="Ajuda",command=lambda:launch(True)).pack(side="left")
-    ttk.Button(buttons,text="Executar",command=launch).pack(side="left",padx=8)
+    buttons=ttk.Frame(controls);buttons.pack(fill="x",pady=8)
+    button_side="left" if theme["layout"]=="bench" else "top"
+    ttk.Button(buttons,text="Ajuda",command=lambda:launch(True)).pack(side=button_side,fill="x",pady=3)
+    ttk.Button(buttons,text="Executar",command=launch).pack(side=button_side,padx=4,pady=3,fill="x")
     def media_dialog(test_file=None,test_dest=None):
         if state["proc"] is not None:return
-        win=tk.Toplevel(root);win.title("Processar vídeos e fotos");win.geometry("850x540");win.transient(root);win.configure(bg=bg);win.grab_set()
+        win=tk.Toplevel(root);win.title("Processar vídeos e fotos");win.geometry("940x610");win.transient(root);win.configure(bg=bg);win.grab_set();win.iconphoto(True,brand_icon)
         panel=ttk.Frame(win,padding=14);panel.pack(fill="both",expand=True)
-        ttk.Label(panel,text="Mineração de aulas, vídeos e fotos",font=("TkDefaultFont",15,"bold")).pack(anchor="w")
+        ttk.Label(panel,text=theme["tag"]+"  /  IMPORTAÇÃO",foreground=accent,font=("TkDefaultFont",10,"bold")).pack(anchor="w")
+        ttk.Label(panel,text={"OTA":"Central de evidências e aulas","OCROTA":"Bancada de extração multimídia","VOTRA":"Missão de análise de mídia"}[c["project"]],font=("TkDefaultFont",20,"bold")).pack(anchor="w",pady=(0,6))
         ttk.Label(panel,text="Adicione quantas pastas e grupos de arquivos desejar. Pastas são lidas recursivamente.",wraplength=690).pack(anchor="w",pady=5)
         items=[]
         selection_panel=ttk.Frame(panel);selection_panel.pack(fill="both",expand=True)
         listing=tk.Listbox(selection_panel,height=9,selectmode="extended",bg=card,fg=fg,selectbackground="#35546c",relief="flat")
-        listing.pack(side="left",fill="both",expand=True)
+        listing.pack(side="left" if theme["layout"]!="command" else "right",fill="both",expand=True)
         thumb=ttk.Label(selection_panel,text="Selecione um arquivo\npara pré-visualizar",anchor="center",width=30)
-        thumb.pack(side="right",fill="both",padx=(12,0))
+        thumb.pack(side="right" if theme["layout"]!="command" else "left",fill="both",padx=12)
         count=tk.StringVar(value="0 itens selecionados")
         ttk.Label(panel,textvariable=count,foreground=accent).pack(anchor="w",pady=3)
         def show_thumbnail(_=None):
@@ -202,7 +223,7 @@ def main():
             if test_dest is None and not messagebox.askyesno("Autorizar","Processar localmente os arquivos selecionados e salvar transcrição, imagens e JSON? Use apenas conteúdo autorizado.",parent=win):return
             fd,name=tempfile.mkstemp(prefix="vision-media-",suffix=".json")
             with os.fdopen(fd,"w",encoding="utf-8") as f:json.dump(items,f,ensure_ascii=False)
-            args=["--input-list",name,"--out",str(out),"--language",lang.get(),"--ocr-language",ocr_lang.get(),"--model",model.get(),"--device",device.get(),"--consent"]
+            args=["--input-list",name,"--out",str(out),"--language",lang.get(),"--ocr-language",ocr_lang.get(),"--model",model.get(),"--device",device.get(),"--project",c["project"],"--consent"]
             if only.get():args.append("--visual-only")
             if download.get():args.append("--download-model")
             selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.media_mining"))
@@ -213,16 +234,20 @@ def main():
             only.set(True);win.update_idletasks();start_button.invoke()
         return win
     if "vision_common.media_mining" in c["tools"].values():
-        media_button=ttk.Button(buttons,text="Processar vídeos e fotos",command=media_dialog,style="Accent.TButton");media_button.pack(side="left",padx=10)
-    ttk.Button(buttons,text="Abrir resultados",command=open_output).pack(side="left",padx=5)
+        media_button=ttk.Button(buttons,text="Processar vídeos e fotos",command=media_dialog,style="Accent.TButton");media_button.pack(side=button_side,padx=4,pady=8,fill="x")
+    ttk.Button(buttons,text="Abrir resultados",command=open_output).pack(side=button_side,padx=4,pady=3,fill="x")
     def cancel():
         if state["proc"] is not None:state["proc"].terminate()
-    ttk.Button(buttons,text="Interromper",command=cancel).pack(side="left")
+    ttk.Button(buttons,text="Interromper",command=cancel).pack(side=button_side,fill="x",pady=3)
     def close():
         if state["proc"] is not None:
             messagebox.showinfo("Execução ativa","Interrompa ou aguarde a ferramenta antes de fechar.");return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close)
+    if theme["layout"]!="bench":
+        ttk.Separator(controls).pack(fill="x",pady=12)
+        ttk.Label(controls,text="PROCESSAMENTO PRIVADO",foreground=accent,font=("TkDefaultFont",9,"bold")).pack(anchor="w")
+        ttk.Label(controls,text="Mídia permanece no computador.\nModelos sob autorização.",foreground=muted,justify="left").pack(anchor="w",pady=6)
     if a.smoke_media:
         import time
         try:

@@ -300,32 +300,18 @@ def stamp(t):
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
 def documents(folder,source,report):
-    from docx import Document
-    from docx.shared import Inches
-    doc=Document();doc.add_heading(source.name,0)
-    note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados. Tempos de vídeo por PTS; fala por estimativa do modelo."
-    doc.add_paragraph(note)
-    doc.add_paragraph("Estado da transcrição: "+report["speech"]["status"])
-    q=report["speech"].get("quality")
-    if q:doc.add_paragraph(f"Revisão humana recomendada: {q['low_probability_words']} de {q['word_count']} palavras abaixo do limiar de probabilidade 0,6. Não é medida de acurácia.")
+    from .study_document import build_document
+    import os
+    build_document(folder,source,report,os.environ.get("VISION_PROJECT","Vision"))
+    note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados."
     lines=["# "+source.name,"",note,"","Estado da transcrição: "+report["speech"]["status"],""]
     for row in report["timeline"]:
         if row["kind"]=="speech":
-            label=f"[{stamp(row['start_s'])} – {stamp(row['end_s'])}]"
-            doc.add_paragraph(label+" "+row["text"]);lines.extend([label+" "+row["text"],""])
+            lines.extend([f"[{stamp(row['start_s'])} – {stamp(row['end_s'])}] "+row["text"],""])
         else:
-            e=row["event"];title=f"[{stamp(e['time_s'])}] Evidência visual — {e['kind']}"
-            doc.add_heading(title,2);lines.extend(["## "+title,""])
-            img=e["annotated"] or e["frame"]
-            doc.add_picture(str(folder/img),width=Inches(5.9));lines.extend([f"![Evidência visual]({img})",""])
-            if e["ocr"]["text"]:
-                doc.add_paragraph("OCR: "+e["ocr"]["text"]);lines.extend(["OCR: "+e["ocr"]["text"],""])
-            if e["annotated"]:doc.add_paragraph("Original sem marcação: "+e["frame"])
-            for region in e["extracted_regions"]:
-                doc.add_paragraph("Recorte visual candidato: "+region["file"])
-                doc.add_picture(str(folder/region["file"]),width=Inches(4.5))
-                lines.extend([f"![Recorte visual candidato]({region['file']})",""])
-    doc.save(folder/"aula.docx")
+            e=row["event"];lines.extend([f"## [{stamp(e['time_s'])}] {e['kind']}","",f"![Evidência visual]({e['annotated'] or e['frame']})",""])
+            if e["ocr"]["text"]:lines.extend(["OCR: "+e["ocr"]["text"],""])
+            for region in e["extracted_regions"]:lines.extend([f"![Recorte visual candidato]({region['file']})",""])
     (folder/"aula.md").write_text("\n".join(lines),encoding="utf-8")
     speech=report["speech"]
     (folder/"transcricao.txt").write_text("\n".join(f"[{stamp(s['start_s'])} – {stamp(s['end_s'])}] {s['text'].strip()}" for s in speech.get("segments",[]))+"\n",encoding="utf-8")
@@ -409,6 +395,7 @@ def main():
     p.add_argument("inputs",nargs="*",help="Files and/or folders (recursive)")
     p.add_argument("--input-list",help="UTF-8 JSON array of selected paths")
     p.add_argument("--out",required=True);p.add_argument("--model",default="small")
+    p.add_argument("--project",choices=["OTA","OCROTA","VOTRA","Vision"],help="Identidade do documento")
     p.add_argument("--language",default="pt");p.add_argument("--ocr-language",default="por+eng")
     p.add_argument("--interval",type=float,default=.25);p.add_argument("--stable",type=float,default=.8)
     p.add_argument("--periodic",type=float,default=30.);p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
@@ -421,6 +408,9 @@ def main():
         if not isinstance(extra,list) or any(not isinstance(x,str) for x in extra):p.error("Invalid input list")
         inputs+=extra
     if not inputs:p.error("Select files or folders")
+    if a.project:
+        import os
+        os.environ["VISION_PROJECT"]=a.project
     r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device),
           interval=a.interval,stable_s=a.stable,periodic_s=a.periodic,ocr_language=a.ocr_language)
     if r["status"]!="completed":raise SystemExit(2)

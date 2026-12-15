@@ -2,9 +2,9 @@ name: Media mining integration
 on:
   push:
     branches: ['ptsa/visao-20261215']
-    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','.github/workflows/media-mining.yml']
   pull_request:
-    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','.github/workflows/media-mining.yml']
 jobs:
   media:
     runs-on: ubuntu-latest

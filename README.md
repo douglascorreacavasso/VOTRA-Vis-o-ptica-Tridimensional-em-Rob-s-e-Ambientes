@@ -100,3 +100,6 @@ Botão **Processar vídeos e fotos** no desktop: adicione grupos de arquivos e p
 
 ### Rodada 12 — painel visual da mineração
 Interface escura com acento por projeto, miniatura de foto/vídeo na seleção, contagem de itens, CPU/CUDA explícito, progresso real por quantidade de arquivos finalizados, etapa atual, última evidência e trecho de OCR/fala, botão Abrir resultados. A porcentagem não mede tempo restante. O progress.json é atualizado atomicamente; a captura estabilizada usa PTS da primeira amostra estável e registra separadamente o instante de confirmação. Indicadores ASR de probabilidade e revisão humana, não acurácia. As prévias são amostras, não reprodução em tempo real.
+
+### Rodada 13 — identidade própria e documento A4
+OTA Observation Studio (azul/ciano, navegação à esquerda); OCROTA Optical Lab (verde e âmbar, bancada horizontal); VOTRA Spatial Command (roxo e dourado, controle à direita). Símbolos geométricos próprios, cabeçalho e painel com funções existentes. Documento Word padronizado A4: título, metadados, cronologia, figuras e recortes com legenda, avisos de qualidade e paginação. Marca do projeto aplicada no desktop e DOCX. Instalador candidato Windows 0.3.0 com ícone próprio; pipelines nativos recompilam quando identidade ou relatório mudam. Não substitui o perfil full nem versões estáveis.

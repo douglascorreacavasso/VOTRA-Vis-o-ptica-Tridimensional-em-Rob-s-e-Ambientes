@@ -2,7 +2,7 @@ name: Vision native CPU installer candidate
 on:
   push:
     branches: ['ptsa/visao-20261215']
-    paths: ['vision_native.py','build_vision_native.py','validate_vision_native.py','vision-desktop.json','**/media_mining.py','**/desktop.py','requirements-vision-desktop.txt','.github/workflows/vision-native.yml']
+    paths: ['vision_native.py','build_vision_native.py','validate_vision_native.py','vision-desktop.json','**/media_mining.py','**/desktop.py','**/branding.py','**/study_document.py','requirements-vision-desktop.txt','.github/workflows/vision-native.yml']
   workflow_dispatch:
 permissions:
   contents: read

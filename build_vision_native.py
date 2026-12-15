@@ -19,9 +19,12 @@ def build():
     work=ROOT/"native-build";work.mkdir(exist_ok=True)
     config=dict(CFG,tools=CFG["native_tools"])
     cfg=work/"native-config.json";cfg.write_text(json.dumps(config,ensure_ascii=False),encoding="utf-8")
+    sys.path[:0]=[str(ROOT/p) for p in CFG["python_paths"]]
+    from vision_common.branding import install_icon
+    icon=work/"project.ico";install_icon(CFG["project"],icon)
     args=[sys.executable,"-m","PyInstaller","--noconfirm","--clean","--onedir","--console","--name",NAME,
           "--workpath",str(work/"work"),"--specpath",str(work),"--distpath",str(ROOT/"dist-native"),
-          "--add-data",str(cfg)+os.pathsep+".",
+          "--add-data",str(cfg)+os.pathsep+".","--icon",str(icon),
           "--exclude-module","torch","--exclude-module","torchvision","--exclude-module","transformers",
           "--exclude-module","timm","--exclude-module","matplotlib","--collect-submodules","vision_common",
           "--collect-all","faster_whisper","--collect-all","ctranslate2","--collect-all","av","--collect-all","docx","--collect-all","onnxruntime"]
@@ -48,13 +51,14 @@ def installer(payload):
         body=f"""[Setup]
 AppId=DouglasCorreaCavasso.{NAME}.Candidate
 AppName={NAME} (candidate)
-AppVersion=0.2.0
+AppVersion=0.3.0
 AppPublisher=Douglas Correa Cavasso
 DefaultDirName={{localappdata}}\\Programs\\{NAME}
 DefaultGroupName={NAME}
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
 WizardStyle=modern
+SetupIconFile={ROOT/'native-build'/'project.ico'}
 Compression=lzma2/fast
 SolidCompression=yes
 OutputDir={out}

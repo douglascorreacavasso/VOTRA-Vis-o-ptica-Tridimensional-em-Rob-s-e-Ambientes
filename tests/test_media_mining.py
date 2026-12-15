@@ -31,10 +31,16 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(len(list(discover([src,v]))),2)
             r=run([src,v],root/"out",speech=speech,ocr_reader=reader,interval=.2,stable_s=.6)
             self.assertEqual(r["status"],"completed",r)
+            p=json.loads((root/"out"/"progress.json").read_text())
+            self.assertEqual((p["stage"],p["percent"],p["finished"]),("finished",100.,2))
             folder=root/"out"/"000001"
             j=json.loads((folder/"dados.json").read_text())
             self.assertGreaterEqual(len(j["events"]),3)
             self.assertTrue(any(e["annotated"] for e in j["events"]))
+            stable=[e for e in j["events"] if "confirmed_at_s" in e]
+            self.assertTrue(stable)
+            self.assertTrue(all(e["confirmed_at_s"]>=e["time_s"]+.59 for e in stable))
+            self.assertEqual([e["time_s"] for e in j["events"]],sorted(e["time_s"] for e in j["events"]))
             self.assertTrue(any(e["extracted_regions"] for e in j["events"]))
             self.assertEqual(" ".join(x["text"] for x in j["timeline"] if x["kind"]=="speech"),"Primeira explicação. Depois exemplo.")
             doc=Document(folder/"aula.docx")

@@ -171,7 +171,7 @@ def extract_audio(path,wav):
 
 class Speech:
     def __init__(self,model="small",language="pt",download=False,device="cpu"):
-        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None
+        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None
     def __call__(self,path,folder):
         with tempfile.TemporaryDirectory() as d:
             wav=Path(d)/"audio.wav"
@@ -194,6 +194,7 @@ class Speech:
                     row=dict(start_s=float(s.start),end_s=float(s.end),text=s.text,
                              avg_logprob=float(s.avg_logprob),no_speech_probability=float(s.no_speech_prob))
                     segments.append(row)
+                    if self.on_segment:self.on_segment(row)
                     if not s.words:all_word_times=False
                     for w in s.words or []:
                         if w.start is not None and w.end is not None:
@@ -203,9 +204,13 @@ class Speech:
                 attempts.append(dict(vad_filter=vad,segments=len(segments)))
                 if segments:break
             status="ok" if segments else "no_speech_detected"
+            probs=[w["model_word_probability"] for w in words]
+            quality=dict(word_count=len(probs),mean_word_probability=float(np.mean(probs)) if probs else None,
+                         low_probability_words=sum(p<.6 for p in probs),threshold=.6,
+                         score_kind="uncalibrated_model_probability",human_review_required=True)
             return dict(status=status,language=meta.language,language_probability=float(meta.language_probability),
                         model=self.model_name,device=self.device,audio=info,segments=segments,words=words if all_word_times else [],
-                        transcription_attempts=attempts,alignment_granularity="word" if all_word_times else "segment")
+                        transcription_attempts=attempts,quality=quality,alignment_granularity="word" if all_word_times else "segment")
 
 def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
     stem=f"frame-{idx:06d}"
@@ -223,39 +228,48 @@ def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
                 changed_bbox_px=box,changed_fraction=delta,action_verified=False,
                 visual=visual_facts(frame),ocr=ocr_reader(frame,language),extracted_regions=crops)
 
-def mine_video(path,folder,interval=.25,stable_s=.8,periodic_s=30.,language="por+eng",ocr_reader=ocr,frame_reader=video_frames):
+def mine_video(path,folder,interval=.25,stable_s=.8,periodic_s=30.,language="por+eng",ocr_reader=ocr,frame_reader=video_frames,on_event=None):
     events=[];anchor=prev=None;last_t=None;last_capture=0.;pending=False;stable_since=None
+    def record(t,frame,box,kind,delta,confirmed=None):
+        e=capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,len(events))
+        if confirmed is not None:e["confirmed_at_s"]=round(confirmed,6)
+        events.append(e)
+        if on_event:on_event(e)
+    stable_frame=None
     for t,frame in frame_reader(path,interval):
         if anchor is None:
-            events.append(capture_event(folder,t,frame,None,"initial_frame",0.,language,ocr_reader,len(events)))
+            record(t,frame,None,"initial_frame",0.)
             anchor=prev=frame;last_t=t;last_capture=t;continue
         if t<last_t:raise ValueError("Non-monotonic sample timestamps")
         change,box=difference(anchor,frame);motion,motion_box=difference(prev,frame)
         if change>=.00012 and box is not None:pending=True
         if pending:
             if motion<.00012 or motion_box is None:
-                if stable_since is None:stable_since=last_t
-            else:stable_since=None
+                if stable_since is None:stable_since=last_t;stable_frame=prev
+            else:stable_since=None;stable_frame=None
             if stable_since is not None and t-stable_since>=stable_s and box is not None and change>=.00012:
                 kind="stable_visual_change" if change>=.008 else "localized_visual_change"
-                events.append(capture_event(folder,t,frame,box,kind,change,language,ocr_reader,len(events)))
+                stable_change,stable_box=difference(anchor,stable_frame)
+                if stable_box is not None:
+                    record(stable_since,stable_frame,stable_box,kind,stable_change,confirmed=t)
+                else:record(t,frame,box,kind,change,confirmed=t)
                 anchor=frame;last_capture=t;pending=False;stable_since=None
             elif stable_since is not None and t-stable_since>=stable_s and box is None:
                 pending=False;stable_since=None
         # Preserve brief local changes while a screen demonstration remains dynamic.
         # A changed region does not establish a click or its cause.
         if pending and motion_box is not None and .00012<=motion<.008 and t-last_capture>=1.5:
-            events.append(capture_event(folder,t,frame,motion_box,"transient_local_change",motion,language,ocr_reader,len(events)))
+            record(t,frame,motion_box,"transient_local_change",motion)
             last_capture=t
         if t-last_capture>=periodic_s:
-            events.append(capture_event(folder,t,frame,box,"periodic_snapshot",change,language,ocr_reader,len(events)))
+            record(t,frame,box,"periodic_snapshot",change)
             anchor=frame;last_capture=t;pending=False;stable_since=None
         prev=frame;last_t=t
     if prev is None:raise ValueError("No decoded video frames")
     if last_t>last_capture+1e-6:
         change,box=difference(anchor,prev)
-        events.append(capture_event(folder,last_t,prev,box,"final_frame",change,language,ocr_reader,len(events)))
-    return events
+        record(last_t,prev,box,"final_frame",change)
+    return sorted(events,key=lambda e:e["time_s"])
 
 def timeline(speech,events):
     """Word-end alignment, retaining every recognised word and original time."""
@@ -292,6 +306,8 @@ def documents(folder,source,report):
     note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados. Tempos de vídeo por PTS; fala por estimativa do modelo."
     doc.add_paragraph(note)
     doc.add_paragraph("Estado da transcrição: "+report["speech"]["status"])
+    q=report["speech"].get("quality")
+    if q:doc.add_paragraph(f"Revisão humana recomendada: {q['low_probability_words']} de {q['word_count']} palavras abaixo do limiar de probabilidade 0,6. Não é medida de acurácia.")
     lines=["# "+source.name,"",note,"","Estado da transcrição: "+report["speech"]["status"],""]
     for row in report["timeline"]:
         if row["kind"]=="speech":
@@ -328,11 +344,21 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                settings=dict(sample_interval_s=interval,stable_s=stable_s,periodic_s=periodic_s,
                    ocr_language=ocr_language,word_alignment="visual inserted after words ending at or before frame PTS"))
     write_json(out/"manifest.json",batch)
+    def update(stage,index=0,**details):
+        done=sum(x["status"] not in ("running",) for x in batch["files"])
+        write_json(out/"progress.json",dict(stage=stage,index=index,total=len(paths),finished=done,
+            percent=round(100*done/len(paths),2),**details))
+    update("preparing")
     for i,path in enumerate(paths,1):
         folder=out/f"{i:06d}";folder.mkdir()
         item=dict(source=str(path),folder=folder.name,status="running")
         batch["files"].append(item);write_json(out/"manifest.json",batch)
         progress(f"[{i}/{len(paths)}] {path.name}",flush=True)
+        update("reading",i,source=path.name)
+        def on_event(e):
+            update("visual",i,source=path.name,time_s=e["time_s"],preview=folder.name+"/"+(e["annotated"] or e["frame"]),ocr=e["ocr"]["text"][:4000])
+        def on_segment(s):
+            update("speech",i,source=path.name,time_s=s["end_s"],transcript=s["text"][:4000])
         try:
             item["sha256"]=digest(path);item["size_bytes"]=path.stat().st_size
             if path.suffix.lower() in PHOTOS:
@@ -342,23 +368,30 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                 original=folder/("original"+path.suffix.lower());shutil.copy2(path,original)
                 events=[capture_event(folder,0.,frame,None,"photo",0.,ocr_language,ocr_reader)]
                 audio=dict(status="not_applicable_photo",segments=[],words=[])
+                on_event(events[0])
             else:
-                events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader)
+                events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader,on_event)
                 if speech is None:audio=dict(status="visual_only",segments=[],words=[])
                 else:
-                    try:audio=speech(path,folder)
+                    update("speech",i,source=path.name)
+                    try:
+                        if isinstance(speech,Speech):speech.on_segment=on_segment
+                        audio=speech(path,folder)
                     except Exception as exc:audio=dict(status="failed",error=str(exc),segments=[],words=[])
             report=dict(schema="vision-media-item-v1",source=str(path),source_sha256=item["sha256"],
                         speech=audio,events=events,timeline=timeline(audio,events),
                         complete_semantic_mining_verified=False)
+            update("document",i,source=path.name)
             write_json(folder/"dados.json",report);documents(folder,path,report)
             item.update(status="partial" if audio["status"] in ("failed","visual_only","no_speech_detected") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
                         speech_status=audio["status"],visual_events=len(events),document="aula.docx")
         except Exception as exc:
             item.update(status="failed",error=str(exc))
         write_json(out/"manifest.json",batch)
+        update("item_finished",i,source=path.name,item_status=item["status"])
     batch["status"]="completed" if all(x["status"]=="completed" for x in batch["files"]) else "completed_with_issues"
     write_json(out/"manifest.json",batch)
+    update("finished",len(paths),batch_status=batch["status"])
     progress("Resultado: "+str(out),flush=True)
     return batch
 

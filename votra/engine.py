@@ -9,6 +9,8 @@ from .rastreio3d import SpatialTracker
 from .grafo3d import build_graph
 from .segmentation import segment_box, contours_for_mask
 from .memory import ObservationMemory
+from .optics import tile_windows, optical_quality
+from time import perf_counter
 
 
 class Detector:
@@ -32,31 +34,34 @@ class Detector:
                 for k,s,b in zip(result["labels"].cpu(), result["scores"].cpu(), result["boxes"].cpu())]
 
 
-def detect_multiscale(detector, rgb, tiled=False, threshold=.65):
-    """Optional overlapping crops retain small distant objects; classwise NMS."""
-    h,w = rgb.shape[:2]
-    rows = detector.predict(rgb, threshold)
-    if tiled and min(h,w)>=128:
-        ch,cw = (h*2//3,w*2//3)
-        for y in (0,h-ch):
-            for x in (0,w-cw):
-                for r in detector.predict(np.ascontiguousarray(rgb[y:y+ch,x:x+cw]),threshold):
-                    a,b,c,d=r["xyxy"]
-                    rows.append(dict(r,xyxy=[a+x,b+y,c+x,d+y]))
-    output=[]
-    for r in sorted(rows,key=lambda r:-r["score"]):
+def detect_multiscale(detector,rgb,tiled=False,threshold=.65,grid=2):
+    rgb_check(rgb)
+    if not np.isfinite(threshold) or not 0<threshold<=1:raise ValueError("Invalid threshold")
+    h,w=rgb.shape[:2]
+    rows=[dict(r,scan_source="full_frame") for r in detector.predict(rgb,threshold)]
+    if tiled:
+        for x,y,X,Y in tile_windows(h,w,grid):
+            for r in detector.predict(np.ascontiguousarray(rgb[y:Y,x:X]),threshold):
+                a,b,c,d=r["xyxy"]
+                cut=(x>0 and a<=2) or (y>0 and b<=2) or (X<w and c>=X-x-2) or (Y<h and d>=Y-y-2)
+                rows.append(dict(r,xyxy=[a+x,b+y,c+x,d+y],scan_source="tile",tile_boundary_candidate=bool(cut)))
+    output=[];clean=[]
+    for r in rows:
         a,b,c,d=r["xyxy"]
-        if not np.isfinite([a,b,c,d,r["score"]]).all(): continue
+        if not np.isfinite([a,b,c,d,r["score"]]).all() or not threshold<=r["score"]<=1:continue
         a,b,c,d=max(0,a),max(0,b),min(w,c),min(h,d)
-        if c-a<2 or d-b<2: continue
+        if c-a<2 or d-b<2:continue
+        clean.append(dict(r,xyxy=[a,b,c,d]))
+    for r in sorted(clean,key=lambda r:(bool(r.get("tile_boundary_candidate")),-r["score"])):
+        a,b,c,d=r["xyxy"]
         def duplicate(q):
-            if q["label"]!=r["label"]: return False
+            if q["label"]!=r["label"]:return False
             e,f,g,j=q["xyxy"]
             inter=max(0,min(c,g)-max(a,e))*max(0,min(d,j)-max(b,f))
-            return inter/((c-a)*(d-b)+(g-e)*(j-f)-inter)>.45
-        if not any(duplicate(q) for q in output):
-            output.append(dict(r,xyxy=[a,b,c,d]))
-        if len(output)>=100: break
+            area=(c-a)*(d-b);other=(g-e)*(j-f)
+            return inter/(area+other-inter)>.45 or (r.get("tile_boundary_candidate",False) and inter/area>.8)
+        if not any(duplicate(q) for q in output):output.append(r)
+        if len(output)>=100:break
     return output
 
 
@@ -91,7 +96,12 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None,
                  distance_m=None,center_xyz_m=None,depth_p10_m=None,depth_p90_m=None,
                  depth_coverage=None,relative_nearness=None,depth_status="unknown",
                  geometry_basis="central_box_patch_not_object_mask",
-                 segmentation_status="disabled",silhouette_px=None,visible_extent_xyz_m=None,range_m=None)
+                 segmentation_status="disabled",silhouette_px=None,visible_extent_xyz_m=None,range_m=None,
+                 scan_source=d.get("scan_source","unspecified"),tile_boundary_candidate=bool(d.get("tile_boundary_candidate",False)),
+                 object_size_px=[bw,bh],angular_span_deg=None)
+        if camera is not None:
+            row["angular_span_deg"]=[float(np.degrees(np.arctan((X-camera.cx)/camera.fx)-np.arctan((x-camera.cx)/camera.fx))),
+                                     float(np.degrees(np.arctan((Y-camera.cy)/camera.fy)-np.arctan((y-camera.cy)/camera.fy)))]
         mask=None
         if segment:
             candidate,status=segment_box(rgb,(x,y,bw,bh))
@@ -130,19 +140,28 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None,
 
 
 class Engine:
-    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False):
+    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False, grid=2, threshold=.65):
         self.detector,self.mono,self.tiled=detector,mono,tiled
         self.tracker=SpatialTracker(fixed_camera=fixed_camera)
         self.segment=bool(segment)
+        self.grid,self.threshold=grid,threshold
         self.memory=ObservationMemory()
 
     def process(self,rgb,timestamp,*,depth=None,camera=None):
+        t0=perf_counter()
         relative=self.mono.predict(rgb) if depth is None and self.mono is not None else None
-        scene=describe_objects(rgb,detect_multiscale(self.detector,rgb,self.tiled),
+        t1=perf_counter()
+        detections=detect_multiscale(self.detector,rgb,self.tiled,self.threshold,self.grid)
+        t2=perf_counter()
+        scene=describe_objects(rgb,detections,
                                relative=relative,depth=depth,camera=camera,segment=self.segment)
         scene["tracks"]=self.tracker.update(scene,timestamp)
         scene["graph"]=build_graph(scene)
         scene["observation_memory"]=self.memory.update(scene,timestamp)
+        scene["optical_quality"]=optical_quality(rgb)
+        scene["scan_config"]={"tiled":bool(self.tiled),"grid":self.grid if self.tiled else None,"threshold":self.threshold}
+        t3=perf_counter()
+        scene["processing_ms"]={"mono_inference":(t1-t0)*1000,"detection":(t2-t1)*1000,"analysis":(t3-t2)*1000,"engine_total":(t3-t0)*1000}
         scene["timestamp_monotonic_s"]=float(timestamp)
         return scene,depth if depth is not None else relative
 

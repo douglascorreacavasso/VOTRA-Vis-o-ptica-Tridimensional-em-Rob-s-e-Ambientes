@@ -28,6 +28,7 @@ def main():
     if not app.is_file():raise RuntimeError("Installed native executable missing")
     check([app,"--smoke-tools"])
     check([app,"--smoke-gui"])
+    check([app,"--smoke-media"])
     check([app,"--tool","vision_common.hires","--backend","cpu","--out",evidence/"native-4k8k.json"])
     result=json.loads((evidence/"native-4k8k.json").read_text(encoding="utf-8"))
     assert len(result)==2 and all(r["changed_pixels"]==10000 for r in result)

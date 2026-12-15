@@ -26,7 +26,7 @@ def smoke(c):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("--config",required=True)
-    p.add_argument("--smoke-tools",action="store_true");p.add_argument("--smoke-gui",action="store_true")
+    p.add_argument("--smoke-tools",action="store_true");p.add_argument("--smoke-gui",action="store_true");p.add_argument("--smoke-media",action="store_true")
     a=p.parse_args();path,c=config(a.config)
     if a.smoke_tools:smoke(c);return
     import tkinter as tk
@@ -92,10 +92,13 @@ def main():
                     state["preview_image"]=ImageTk.PhotoImage(thumb);state["preview_path"]=p
                     preview.configure(image=state["preview_image"],text="")
                 except (OSError,ValueError):pass
+        if r["stage"]=="reading":
+            preview.configure(image="",text="Aguardando imagem");state["preview_path"]=None;state["preview_image"]=None
+            live.configure(state="normal");live.delete("1.0","end");live.configure(state="disabled")
         txt=r.get("transcript") or r.get("ocr")
         if txt:
             live.configure(state="normal");live.delete("1.0","end")
-            live.insert("end",f"{stages.get(r['stage'],'')} • {r.get('time_s',0):.2f} s\n\n"+txt)
+            live.insert("end",f"{'Fala' if r.get('transcript') else 'OCR'} • {r.get('speech_time_s' if r.get('transcript') else 'preview_time_s',0):.2f} s\n\n"+txt)
             live.configure(state="disabled")
     def open_output():
         p=state["output"]
@@ -138,7 +141,7 @@ def main():
     buttons=ttk.Frame(frame);buttons.pack(fill="x",pady=8)
     ttk.Button(buttons,text="Ajuda",command=lambda:launch(True)).pack(side="left")
     ttk.Button(buttons,text="Executar",command=launch).pack(side="left",padx=8)
-    def media_dialog():
+    def media_dialog(test_file=None,test_dest=None):
         if state["proc"] is not None:return
         win=tk.Toplevel(root);win.title("Processar vídeos e fotos");win.geometry("850x540");win.transient(root);win.configure(bg=bg);win.grab_set()
         panel=ttk.Frame(win,padding=14);panel.pack(fill="both",expand=True)
@@ -192,11 +195,11 @@ def main():
         ttk.Checkbutton(panel,text="Autorizar baixar modelo Whisper, se necessário (não envia mídia)",variable=download).pack(anchor="w")
         def start():
             if not items:messagebox.showwarning("Seleção","Adicione arquivos ou pastas.",parent=win);return
-            dest=filedialog.askdirectory(parent=win,title="Pasta onde será criada a mineração")
+            dest=str(test_dest) if test_dest is not None else filedialog.askdirectory(parent=win,title="Pasta onde será criada a mineração")
             if not dest:return
             from datetime import datetime
             out=Path(dest)/("Mineracao-"+datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
-            if not messagebox.askyesno("Autorizar","Processar localmente os arquivos selecionados e salvar transcrição, imagens e JSON? Use apenas conteúdo autorizado.",parent=win):return
+            if test_dest is None and not messagebox.askyesno("Autorizar","Processar localmente os arquivos selecionados e salvar transcrição, imagens e JSON? Use apenas conteúdo autorizado.",parent=win):return
             fd,name=tempfile.mkstemp(prefix="vision-media-",suffix=".json")
             with os.fdopen(fd,"w",encoding="utf-8") as f:json.dump(items,f,ensure_ascii=False)
             args=["--input-list",name,"--out",str(out),"--language",lang.get(),"--ocr-language",ocr_lang.get(),"--model",model.get(),"--device",device.get(),"--consent"]
@@ -204,7 +207,10 @@ def main():
             if download.get():args.append("--download-model")
             selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.media_mining"))
             win.destroy();launch(explicit_args=args,selection=name,output=out)
-        ttk.Button(panel,text="Iniciar mineração e gerar documentos",command=start,style="Accent.TButton").pack(anchor="e",pady=10)
+        start_button=ttk.Button(panel,text="Iniciar mineração e gerar documentos",command=start,style="Accent.TButton");start_button.pack(anchor="e",pady=10)
+        if test_file is not None:
+            add([str(test_file)]);listing.selection_set(0);show_thumbnail();assert thumb.cget("image")
+            only.set(True);win.update_idletasks();start_button.invoke()
         return win
     if "vision_common.media_mining" in c["tools"].values():
         media_button=ttk.Button(buttons,text="Processar vídeos e fotos",command=media_dialog,style="Accent.TButton");media_button.pack(side="left",padx=10)
@@ -217,7 +223,22 @@ def main():
             messagebox.showinfo("Execução ativa","Interrompa ou aguarde a ferramenta antes de fechar.");return
         root.destroy()
     root.protocol("WM_DELETE_WINDOW",close)
-    if a.smoke_gui:
+    if a.smoke_media:
+        import time
+        try:
+            with tempfile.TemporaryDirectory(prefix="vision-gui-test-") as tmp:
+                p=Path(tmp)/"foto.png";Image.new("RGB",(120,80),"white").save(p)
+                root.update_idletasks();root.update();media_dialog(test_file=p,test_dest=tmp)
+                deadline=time.monotonic()+120
+                while state["proc"] is not None and time.monotonic()<deadline:
+                    root.update();time.sleep(.05)
+                assert state["proc"] is None,"Mining did not finish"
+                refresh_progress();root.update_idletasks()
+                assert progress_value.get()==100 and state["preview_image"] is not None
+                assert (Path(state["output"])/"000001"/"aula.docx").is_file()
+                print("GUI media selection, processing, preview and DOCX: PASS",flush=True)
+        finally:root.destroy()
+    elif a.smoke_gui:
         try:
             root.update_idletasks();root.update();assert combo.winfo_ismapped()
             if "vision_common.media_mining" in c["tools"].values():

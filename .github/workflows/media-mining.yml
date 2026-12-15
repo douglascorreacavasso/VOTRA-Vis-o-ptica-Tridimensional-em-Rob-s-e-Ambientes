@@ -16,9 +16,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install numpy opencv-python-headless Pillow av python-docx faster-whisper
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng xvfb python3-tk
       - run: python -m unittest discover -s tests -p test_media_mining.py -v
 
+      - name: Actual GUI selection and media preview
+        run: xvfb-run -a python -m vision_common.desktop --config vision-desktop.json --smoke-media
       - name: Real Portuguese ASR and OCR
         run: python -m vision_common.media_benchmark --out evidencias-media
       - uses: actions/upload-artifact@v4

@@ -344,10 +344,17 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                settings=dict(sample_interval_s=interval,stable_s=stable_s,periodic_s=periodic_s,
                    ocr_language=ocr_language,word_alignment="visual inserted after words ending at or before frame PTS"))
     write_json(out/"manifest.json",batch)
+    latest={}
     def update(stage,index=0,**details):
+        if stage=="reading":latest.clear()
+        if "preview" in details:
+            latest.update(preview=details["preview"],ocr=details.get("ocr",""),preview_time_s=details.get("time_s",0))
+        if "transcript" in details:
+            latest.update(transcript=details["transcript"],speech_time_s=details.get("time_s",0))
+        merged=dict(latest);merged.update(details)
         done=sum(x["status"] not in ("running",) for x in batch["files"])
         write_json(out/"progress.json",dict(stage=stage,index=index,total=len(paths),finished=done,
-            percent=round(100*done/len(paths),2),**details))
+            percent=round(100*done/len(paths),2),**merged))
     update("preparing")
     for i,path in enumerate(paths,1):
         folder=out/f"{i:06d}";folder.mkdir()
@@ -381,6 +388,8 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
             report=dict(schema="vision-media-item-v1",source=str(path),source_sha256=item["sha256"],
                         speech=audio,events=events,timeline=timeline(audio,events),
                         complete_semantic_mining_verified=False)
+            if audio.get("segments"):
+                on_segment(audio["segments"][-1])
             update("document",i,source=path.name)
             write_json(folder/"dados.json",report);documents(folder,path,report)
             item.update(status="partial" if audio["status"] in ("failed","visual_only","no_speech_detected") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",

@@ -33,6 +33,9 @@ class MediaTests(unittest.TestCase):
             self.assertEqual(r["status"],"completed",r)
             p=json.loads((root/"out"/"progress.json").read_text())
             self.assertEqual((p["stage"],p["percent"],p["finished"]),("finished",100.,2))
+            self.assertTrue((root/"out"/p["preview"]).is_file())
+            self.assertEqual(p["ocr"],"TEXTO OCR")
+            self.assertNotIn("transcript",p)
             folder=root/"out"/"000001"
             j=json.loads((folder/"dados.json").read_text())
             self.assertGreaterEqual(len(j["events"]),3)

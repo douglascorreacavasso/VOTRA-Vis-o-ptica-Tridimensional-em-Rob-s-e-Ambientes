@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-15",
+  "project": "ORIGAMI",
+  "scope": "Execução confirmada de funções do código auxiliar sobre acervo real de fotografias, não execução do aplicativo completo",
+  "source": "https://github.com/douglascorreacavasso/ORIGAMI/actions/runs/49485949530",
+  "sourceBlob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "photosProcessed": 45,
+  "segmentationFailures": 0,
+  "artifact": {
+    "id": 16853108050,
+    "name": "auditoria-fotografica-v2",
+    "sha256": "569b6c03a382d65913d76af3859a9158a7f2be907131f6d969abcead66cd6060",
+    "bytes": 18148450,
+    "expires": "2027-03-15T07:12:47Z"
+  },
+  "training": false,
+  "limitations": [
+    "45 fotos processadas e sem erro de segmentação registrado; não comprova segmentação correta.",
+    "Os painéis e resultados por referência estão no artefato; não foram inspecionados nesta rodada.",
+    "Sem treino neural, profundidade métrica ou HIP."
+  ]
+}

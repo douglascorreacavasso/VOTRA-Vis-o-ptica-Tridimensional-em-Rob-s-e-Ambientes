@@ -53,6 +53,7 @@ def main():
     p.add_argument("--download-models",action="store_true")
     p.add_argument("--tiles",action="store_true",help="Mais detalhe, maior custo")
     p.add_argument("--fixed-camera",action="store_true")
+    p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
     p.add_argument("--max-frames",type=int,default=0)
     p.add_argument("--out",default="resultados")
@@ -78,7 +79,7 @@ def main():
             raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
         p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
-    engine=Engine(detector,mono,a.tiles,a.fixed_camera)
+    engine=Engine(detector,mono,a.tiles,a.fixed_camera,segment=a.segment)
     source=int(a.source) if a.source.isdecimal() else a.source
     cap=cv2.VideoCapture(source)
     if not cap.isOpened():

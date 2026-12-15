@@ -1,5 +1,5 @@
 # VOTRA — Visão Óptica Tridimensional em Robôs e Ambientes
-**V0.2.0 — calibração estéreo e rastreamento revisado.** Autor: Douglas Corrêa Cavasso.
+**V0.3.0 — segmentação experimental e memória de observações.** Autor: Douglas Corrêa Cavasso.
 
 Visão computacional do ambiente físico, não da tela. Reconhecimento de objetos próximos e distantes, posição, profundidade, movimento e relações espaciais, com abstenção quando não há evidência. VOTRA é independente de OTA e OCROTA, com código dos motores preservado (ORIGEM.md).
 
@@ -38,3 +38,12 @@ Fotografe um tabuleiro com as duas câmeras fixadas rigidamente, usando a mesma 
     python -m votra --source stereo.mp4 --mode stereo-sbs --stereo-profile calibracao.json
 
 O perfil registra intrínsecos, distorção, retificação, projeções, RMS e erro epipolar em pares reservados. O motor rejeita resolução incompatível, calibração vertical/invertida, bordas inválidas e perfis misturados com parâmetros manuais. O teste epipolar não comprova exatidão em metros: valide distâncias reais separadamente e recalibre após mover lentes ou câmeras. A entrada ao vivo ainda exige um stream lado a lado sincronizado; não há sincronização automática de câmeras independentes. O rastreador não associa classes conhecidas incompatíveis (pode fragmentar IDs quando o modelo muda a classe).
+
+
+## V0.3 — separar objeto e fundo, medir superfícies e conservar histórico
+    python -m votra --source 0 --segment --tiles
+    python -m votra --source stereo.mp4 --mode stereo-sbs --stereo-profile calibracao.json --segment
+
+O modo opcional --segment tenta separar a silhueta dentro da caixa do detector com GrabCut e rejeita máscaras pequenas, fragmentadas ou com contraste insuficiente. O contorno ciano é uma hipótese baseada em aparência, não uma máscara semântica validada. Quando não há máscara útil, preserva a amostragem central e registra o motivo. Com profundidade calibrada, o JSON distingue Z óptico (distance_m), norma do centro de superfície (range_m) e extensão visível robusta (visible_extent_xyz_m, somente para máscara candidata); não são dimensões totais nem volume do objeto. Sem calibração, não há medidas em metros. O modo segmentado aumenta custo; não foi medido FPS real.
+
+A memória de sessão registra últimas caixas observadas e eventos de desaparecimento/reobservação do mesmo ID temporário. Retém até 30 quadros sem observação e 256 entradas; a posição atual de um item ausente é nula. Não prova oclusão nem identidade após perda do ID, não é mapa global e não salva imagens adicionais. O histórico vai no JSON apenas quando o usuário exporta. Testes usam máscaras e dados sintéticos; ainda é necessário avaliar objetos reais e pequenos, iluminação, texturas, distância e latência.

@@ -7,6 +7,8 @@ from .ocrota_quality import consistent_disparity
 from .ocrota_depth import metric_depth
 from .rastreio3d import SpatialTracker
 from .grafo3d import build_graph
+from .segmentation import segment_box, contours_for_mask
+from .memory import ObservationMemory
 
 
 class Detector:
@@ -63,7 +65,7 @@ def depth_for_pair(left,right,camera,baseline_m,disparities=96,offset_px=0):
     return metric_depth(d,camera.fx,baseline_m,offset_px)
 
 
-def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None):
+def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None, segment=False):
     """Box-center patch is a candidate surface, not a verified instance mask.
     Optical Z, not Euclidean range. Low support and mixed depths abstain."""
     rgb_check(rgb)
@@ -88,21 +90,39 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None)
         row=dict(label=d["label"],score=d["score"],bbox_px=[x,y,bw,bh],
                  distance_m=None,center_xyz_m=None,depth_p10_m=None,depth_p90_m=None,
                  depth_coverage=None,relative_nearness=None,depth_status="unknown",
-                 geometry_basis="central_box_patch_not_object_mask")
+                 geometry_basis="central_box_patch_not_object_mask",
+                 segmentation_status="disabled",silhouette_px=None,visible_extent_xyz_m=None,range_m=None)
+        mask=None
+        if segment:
+            candidate,status=segment_box(rgb,(x,y,bw,bh))
+            row["segmentation_status"]=status
+            if candidate is not None:
+                a,b,c,e=x,y,X,Y
+                mask=candidate
+                row["geometry_basis"]="appearance_mask_candidate"
+                row["silhouette_px"]=contours_for_mask(mask,x,y)
+        if mask is None:
+            mask=np.ones((e-b,c-a),dtype=bool)
+        samples=int(mask.sum())
         if relative is not None and hi is not None and hi-lo>1e-6:
-            z=relative[b:e,a:c]; v=z[np.isfinite(z)]
-            if v.size>=9 and v.size/z.size>=.6:
+            z=relative[b:e,a:c]; v=z[mask & np.isfinite(z)]
+            if v.size>=9 and v.size/samples>=.6:
                 row.update(relative_nearness=float(np.clip((np.median(v)-lo)/(hi-lo),0,1)),depth_status="relative_only")
         if depth is not None:
-            z=depth[b:e,a:c]; good=np.isfinite(z)&(z>0); v=z[good]
-            row["depth_coverage"]=float(good.mean())
-            if v.size>=9 and good.mean()>=.6:
+            z=depth[b:e,a:c]; good=mask&np.isfinite(z)&(z>0); v=z[good]
+            row["depth_coverage"]=float(good.sum()/samples)
+            if v.size>=9 and good.sum()/samples>=.6:
                 p10,med,p90=map(float,np.percentile(v,[10,50,90]))
                 if p90-p10<=max(.08,.15*med):
                     yy,xx=np.nonzero(good)
                     pts=np.column_stack(((xx+a-camera.cx)*v/camera.fx,(yy+b-camera.cy)*v/camera.fy,v))
+                    center=np.median(pts,axis=0)
                     row.update(distance_m=med,depth_p10_m=p10,depth_p90_m=p90,
-                               center_xyz_m=np.median(pts,axis=0).tolist(),depth_status="candidate_metric_surface")
+                               center_xyz_m=center.tolist(),range_m=float(np.linalg.norm(center)),
+                               depth_status="candidate_metric_surface")
+                    if row["geometry_basis"]=="appearance_mask_candidate":
+                        limits=np.percentile(pts,[10,90],axis=0)
+                        row["visible_extent_xyz_m"]=(limits[1]-limits[0]).tolist()
                 else: row["depth_status"]="mixed_depth"
         regions.append(row)
     return dict(source="camera",mode="metric_calibrated" if depth is not None else
@@ -110,16 +130,19 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None)
 
 
 class Engine:
-    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False):
+    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False):
         self.detector,self.mono,self.tiled=detector,mono,tiled
         self.tracker=SpatialTracker(fixed_camera=fixed_camera)
+        self.segment=bool(segment)
+        self.memory=ObservationMemory()
 
     def process(self,rgb,timestamp,*,depth=None,camera=None):
         relative=self.mono.predict(rgb) if depth is None and self.mono is not None else None
         scene=describe_objects(rgb,detect_multiscale(self.detector,rgb,self.tiled),
-                               relative=relative,depth=depth,camera=camera)
+                               relative=relative,depth=depth,camera=camera,segment=self.segment)
         scene["tracks"]=self.tracker.update(scene,timestamp)
         scene["graph"]=build_graph(scene)
+        scene["observation_memory"]=self.memory.update(scene,timestamp)
         scene["timestamp_monotonic_s"]=float(timestamp)
         return scene,depth if depth is not None else relative
 
@@ -133,5 +156,7 @@ def overlay(rgb,scene):
         detail=f"Z~{z:.2f}m" if z is not None else (f"rel {q:.2f}" if q is not None else "Z ?")
         color=(80,220,100) if z is not None else (0,200,255)
         cv2.rectangle(out,(x,y),(x+w-1,y+h-1),color,1)
+        for contour in r.get("silhouette_px") or []:
+            cv2.polylines(out,[np.array(contour,np.int32)],True,(255,220,40),1,cv2.LINE_AA)
         cv2.putText(out,f"#{t} {r['label']} {r['score']:.2f} {detail}",(x,max(14,y-3)),cv2.FONT_HERSHEY_SIMPLEX,.45,color,1,cv2.LINE_AA)
     return out

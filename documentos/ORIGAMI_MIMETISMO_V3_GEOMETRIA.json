@@ -1,0 +1,25 @@
+{
+  "project": "ORIGAMI Mesa de Mimetismo Fotográfico V3",
+  "date": "2026-12-15",
+  "scope": "Experiência externa reproduzível, núcleo geométrico ORIGAMI. Não executa nem modifica o motor deste repositório.",
+  "source": "https://github.com/douglascorreacavasso/ORIGAMI/blob/mimetismo-fotografico-v1/mesa_mimetismo/geo_v3.test.cjs",
+  "simulation": {
+    "seed": 151226,
+    "syntheticScenarios": 350,
+    "checks": {
+      "intersection": 1750,
+      "multiView": 1050
+    },
+    "failures": 0,
+    "conditions": [
+      "Contato inclusive entre triângulos sem índices compartilhados",
+      "Reconstrução ortográfica de ponto com escala, centros e ângulos fornecidos",
+      "Abstenção por vistas idênticas ou correspondências incompatíveis"
+    ]
+  },
+  "training": false,
+  "limitations": [
+    "Sem profundidade medida, fotos reais ou modelo neural",
+    "Sem homologação de OTA/VOTRA; não atribuir o resultado ao motor auxiliar"
+  ]
+}

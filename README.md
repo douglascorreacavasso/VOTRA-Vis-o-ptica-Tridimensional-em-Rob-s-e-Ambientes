@@ -1,5 +1,5 @@
 # VOTRA — Visão Óptica Tridimensional em Robôs e Ambientes
-**V0.1.0 — primeiro protótipo local.** Autor: Douglas Corrêa Cavasso.
+**V0.2.0 — calibração estéreo e rastreamento revisado.** Autor: Douglas Corrêa Cavasso.
 
 Visão computacional do ambiente físico, não da tela. Reconhecimento de objetos próximos e distantes, posição, profundidade, movimento e relações espaciais, com abstenção quando não há evidência. VOTRA é independente de OTA e OCROTA, com código dos motores preservado (ORIGEM.md).
 
@@ -29,3 +29,12 @@ Contato: perfil GitHub do autor. O index é somente vitrine, não solicita acess
 
 ## Continuidade — base temporal de rastreamento
 Arquivos locais usam índice de quadro dividido pelo FPS nominal, independentemente da latência de inferência. Com FPS inválido, a associação usa índices de quadro e não exporta velocidades por segundo. Câmeras/streams usam relógio monotônico no retorno da captura (aproximado, sujeito a buffer e processamento). O JSON identifica tracking_timestamp, tracking_time_source, tracking_time_unit e velocity_time_basis; timestamp_monotonic_s conserva o instante local do retorno. FPS nominal não substitui PTS em vídeo de taxa variável; velocidades permanecem aproximadas, não homologadas. Testes: python -m unittest discover -s tests -v.
+
+
+## V0.2 — calibração óptica verificável
+Fotografe um tabuleiro com as duas câmeras fixadas rigidamente, usando a mesma resolução, foco e zoom da captura final. Mínimo 12 pares simultâneos e nítidos com nomes iguais nas duas pastas, variando posição, distância e inclinação. Informe o número de cantos internos e o tamanho real de um quadrado em metros (exemplo ilustrativo):
+    
+    python -m votra.calibration --left fotos/esq --right fotos/dir --cols 9 --rows 6 --square-m 0.025 --out calibracao.json
+    python -m votra --source stereo.mp4 --mode stereo-sbs --stereo-profile calibracao.json
+
+O perfil registra intrínsecos, distorção, retificação, projeções, RMS e erro epipolar em pares reservados. O motor rejeita resolução incompatível, calibração vertical/invertida, bordas inválidas e perfis misturados com parâmetros manuais. O teste epipolar não comprova exatidão em metros: valide distâncias reais separadamente e recalibre após mover lentes ou câmeras. A entrada ao vivo ainda exige um stream lado a lado sincronizado; não há sincronização automática de câmeras independentes. O rastreador não associa classes conhecidas incompatíveis (pode fragmentar IDs quando o modelo muda a classe).

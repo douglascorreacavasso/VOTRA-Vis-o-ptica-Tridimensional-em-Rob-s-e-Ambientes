@@ -10,6 +10,7 @@ from .cena3d import Camera, project_depth
 from .visao3d import MonocularDepth
 from .engine import Detector, Engine, depth_for_pair, overlay
 from .timebase import FrameClock
+from .calibration import StereoProfile
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -46,6 +47,7 @@ def main():
     p.add_argument("--mode",choices=["mono","rgb","stereo-sbs"],default="mono")
     p.add_argument("--intrinsics",nargs=4,type=float,metavar=("FX","FY","CX","CY"))
     p.add_argument("--baseline-m",type=float)
+    p.add_argument("--stereo-profile",help="Perfil JSON de calibracao; retifica o par automaticamente")
     p.add_argument("--offset-px",type=float,default=0.)
     p.add_argument("--disparities",type=int,default=96)
     p.add_argument("--download-models",action="store_true")
@@ -57,8 +59,18 @@ def main():
     p.add_argument("--export-every",type=int,default=0)
     a=p.parse_args()
     if a.max_frames<0 or a.export_every<0: p.error("Contagens nao podem ser negativas")
-    if a.mode=="stereo-sbs" and (not a.intrinsics or a.baseline_m is None or not np.isfinite([a.baseline_m,a.offset_px]).all() or a.baseline_m<=0 or a.disparities<16 or a.disparities%16): p.error("Estereo exige stream retificado lado a lado, intrinsics, baseline positivo e disparidades multiplas de 16")
-    camera=Camera(*a.intrinsics) if a.intrinsics else None
+    profile=None
+    if a.stereo_profile:
+        if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
+            p.error("Perfil exclusivo do modo stereo-sbs; nao misture com calibracao manual")
+        try: profile=StereoProfile.load(a.stereo_profile)
+        except (OSError,ValueError,KeyError,TypeError,cv2.error) as exc: p.error(str(exc))
+    if a.mode=="stereo-sbs":
+        if a.disparities<16 or a.disparities%16:
+            p.error("Disparidades devem ser multiplas de 16")
+        if profile is None and (not a.intrinsics or a.baseline_m is None or not np.isfinite([a.baseline_m,a.offset_px]).all() or a.baseline_m<=0):
+            p.error("Estereo exige perfil ou stream retificado com calibracao manual")
+    camera=profile.camera if profile else (Camera(*a.intrinsics) if a.intrinsics else None)
     try:
         detector=Detector(download=a.download_models)
         mono=MonocularDepth(download=a.download_models) if a.mode=="mono" else None
@@ -87,9 +99,16 @@ def main():
                 if rgb.shape[1]%2: raise ValueError("Quadro estereo deve ter largura par")
                 left,right=np.split(rgb,2,axis=1)
                 rgb=np.ascontiguousarray(left)
-                depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
+                if profile:
+                    rgb,depth=profile.depth(rgb,np.ascontiguousarray(right),a.disparities)
+                else:
+                    depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
             scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
             clock.annotate(scene,tracking_time,time_source,arrival)
+            if profile:
+                scene["calibration"]={"method":"chessboard_stereo_profile","size":list(profile.size),
+                    "baseline_m":profile.baseline_m,"intrinsics":vars(profile.camera),
+                    "rms_px":profile.data.get("rms_px"),"heldout_vertical_p95_px":profile.data.get("heldout_vertical_p95_px")}
             drawn=overlay(rgb,scene);i+=1
             if a.export_every and i%a.export_every==0: save(a.out,rgb,drawn,scene,z,camera)
             if not a.headless:

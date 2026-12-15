@@ -38,6 +38,7 @@ class SpatialTracker:
         obs=[_detection(r) for r in scene['regions']]
         metric=self.fixed_camera and scene.get('mode')=='metric_calibrated'
         obs=[(b,c,z if metric else None) for b,c,z in obs]
+        labels=[r.get('label') for r in scene['regions']]
         self._last=t
         self._tracks={i:r for i,r in self._tracks.items() if t-r['t']<=self.max_gap}
         ids=sorted(self._tracks)
@@ -45,6 +46,7 @@ class SpatialTracker:
         for a,i in enumerate(ids):
             r=self._tracks[i]; dt=t-r['t']; pred=r['c']+r['v']*dt
             for b,(box,c,z) in enumerate(obs):
+                if labels[b] is not None and r.get('label') is not None and labels[b]!=r['label']: continue
                 delta=float(np.linalg.norm(c-pred))/self.gate_px
                 ratio=max(np.max(box[2:]/r['box'][2:]),np.max(r['box'][2:]/box[2:]))
                 if delta>1 or ratio>3: continue
@@ -68,7 +70,7 @@ class SpatialTracker:
                 dt=t-old['t']; v=(c-old['c'])/dt
                 vz=(z-old['z'])/dt if z is not None and old['z'] is not None else None
                 age=old['age']+1
-            self._tracks[i]=dict(t=t,box=box,c=c,z=z,v=v,vz=vz,age=age)
+            self._tracks[i]=dict(t=t,box=box,c=c,z=z,v=v,vz=vz,age=age,label=labels[b])
             output.append(dict(track_id=i,bbox_px=box.tolist(),observations=age,
                                center_px=c.tolist(),velocity_px_s=v.tolist() if age>1 else None,
                                center_xyz_m=z.tolist() if z is not None else None,

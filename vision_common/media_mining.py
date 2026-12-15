@@ -145,11 +145,11 @@ def extract_audio(path,wav):
         stream=c.streams.audio[0]
         origin=float(c.start_time/av.time_base) if c.start_time is not None else 0.
         res=av.AudioResampler(format="s16",layout="mono",rate=16000)
-        pos=0;gaps=0
+        pos=0;gaps=0;energy=0.;peak=0
         with wave.open(str(wav),"wb") as out:
             out.setnchannels(1);out.setsampwidth(2);out.setframerate(16000)
             def push(frame):
-                nonlocal pos,gaps
+                nonlocal pos,gaps,energy,peak
                 if frame.pts is None or frame.time_base is None:raise ValueError("Audio frame missing PTS")
                 start=round((float(frame.pts*frame.time_base)-origin)*16000)
                 data=np.asarray(frame.to_ndarray(),dtype="<i2").reshape(-1)
@@ -160,11 +160,14 @@ def extract_audio(path,wav):
                     while gap:
                         n=min(gap,16000);out.writeframesraw(b"\0\0"*n);pos+=n;gap-=n
                 if start<pos:data=data[min(len(data),pos-start):]
+                if len(data):
+                    a=data.astype(np.float64);energy+=float(a@a);peak=max(peak,int(np.abs(a).max()))
                 out.writeframesraw(data.tobytes());pos+=len(data)
             for f in c.decode(stream):
                 for a in res.resample(f):push(a)
             for a in res.resample(None):push(a)
-        return dict(samples=pos,sample_rate=16000,inserted_silence_samples=gaps,timeline="container_presentation_time")
+        return dict(samples=pos,sample_rate=16000,inserted_silence_samples=gaps,timeline="container_presentation_time",
+                    rms_pcm=math.sqrt(energy/max(1,pos)),peak_pcm=peak)
 
 class Speech:
     def __init__(self,model="small",language="pt",download=False,device="cpu"):
@@ -179,22 +182,30 @@ class Speech:
                 from faster_whisper import WhisperModel
                 self.model=WhisperModel(self.model_name,device=self.device,compute_type="int8" if self.device=="cpu" else "float16",
                                         local_files_only=not self.download)
-            segs,meta=self.model.transcribe(str(wav),language=None if self.language=="auto" else self.language,
-                    word_timestamps=True,vad_filter=True,beam_size=5)
-            segments=[];words=[];all_word_times=True
-            for s in segs:
-                row=dict(start_s=float(s.start),end_s=float(s.end),text=s.text,
-                         avg_logprob=float(s.avg_logprob),no_speech_probability=float(s.no_speech_prob))
-                segments.append(row)
-                if not s.words and s.text.strip():all_word_times=False
-                for w in s.words or []:
-                    if w.start is not None and w.end is not None:
-                        words.append(dict(start_s=float(w.start),end_s=float(w.end),text=w.word,
-                                          model_word_probability=float(w.probability)))
-                    else:all_word_times=False
-            return dict(status="ok",language=meta.language,language_probability=float(meta.language_probability),
+            attempts=[]
+            for vad in (True,False):
+                # Retry only when the first pass returned no speech despite audible signal.
+                if not vad and (segments or info["rms_pcm"]<80):break
+                segs,meta=self.model.transcribe(str(wav),language=None if self.language=="auto" else self.language,
+                        word_timestamps=True,vad_filter=vad,beam_size=5)
+                segments=[];words=[];all_word_times=True
+                for s in segs:
+                    if not s.text.strip():continue
+                    row=dict(start_s=float(s.start),end_s=float(s.end),text=s.text,
+                             avg_logprob=float(s.avg_logprob),no_speech_probability=float(s.no_speech_prob))
+                    segments.append(row)
+                    if not s.words:all_word_times=False
+                    for w in s.words or []:
+                        if w.start is not None and w.end is not None:
+                            words.append(dict(start_s=float(w.start),end_s=float(w.end),text=w.word,
+                                              model_word_probability=float(w.probability)))
+                        else:all_word_times=False
+                attempts.append(dict(vad_filter=vad,segments=len(segments)))
+                if segments:break
+            status="ok" if segments else "no_speech_detected"
+            return dict(status=status,language=meta.language,language_probability=float(meta.language_probability),
                         model=self.model_name,device=self.device,audio=info,segments=segments,words=words if all_word_times else [],
-                        alignment_granularity="word" if all_word_times else "segment")
+                        transcription_attempts=attempts,alignment_granularity="word" if all_word_times else "segment")
 
 def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
     stem=f"frame-{idx:06d}"
@@ -341,7 +352,7 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                         speech=audio,events=events,timeline=timeline(audio,events),
                         complete_semantic_mining_verified=False)
             write_json(folder/"dados.json",report);documents(folder,path,report)
-            item.update(status="partial" if audio["status"] in ("failed","visual_only") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
+            item.update(status="partial" if audio["status"] in ("failed","visual_only","no_speech_detected") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
                         speech_status=audio["status"],visual_events=len(events),document="aula.docx")
         except Exception as exc:
             item.update(status="failed",error=str(exc))

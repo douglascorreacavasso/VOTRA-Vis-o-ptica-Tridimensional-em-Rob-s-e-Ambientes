@@ -41,11 +41,12 @@ def main():
             for packet in aus.encode(af):c.mux(packet)
         for packet in aus.encode():c.mux(packet)
     Image.fromarray(np.full((180,260,3),160,np.uint8)).save(media/"foto.png")
-    report=run([media],root/"resultado",speech=Speech("tiny","pt",True,"cpu"),ocr_language="por+eng")
+    report=run([media],root/"resultado",speech=Speech("base","pt",True,"cpu"),ocr_language="por+eng")
     item=next(x for x in report["files"] if x["source"].endswith("videoaula.mp4"))
     folder=root/"resultado"/item["folder"];data=json.loads((folder/"dados.json").read_text(encoding="utf-8"))
     text=" ".join(s["text"] for s in data["speech"]["segments"]).lower()
     print("ASR:",text,flush=True)
+    print("ASR diagnostics:",json.dumps({k:v for k,v in data["speech"].items() if k not in ("words","segments")},ensure_ascii=False),flush=True)
     assert data["speech"]["status"]=="ok",data["speech"]
     assert len(data["speech"]["words"])>=4,text
     assert any(x in text for x in ("aula","matemática","matematica","gráfico","grafico","resultado")),text

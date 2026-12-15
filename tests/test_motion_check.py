@@ -16,6 +16,20 @@ class MotionTests(unittest.TestCase):
                 self.assertEqual(r["status"],"dominant_motion")
                 np.testing.assert_allclose(np.array(r["affine"])[:,2],[dx,dy],atol=.8)
                 self.assertEqual(estimate(a,a)["status"],"low_image_motion")
+    def test_invalidate_metric_history(self):
+        from votra.rastreio3d import SpatialTracker
+        t=SpatialTracker(fixed_camera=True)
+        def scene(z):
+            return dict(source="camera",mode="metric_calibrated",regions=[
+                dict(bbox_px=[10,10,20,20],center_xyz_m=[0,0,z],label="object")])
+        a=t.update(scene(2.),1.)[0]
+        b=t.update(scene(2.1),1.5)[0]
+        self.assertIsNotNone(b["speed_m_s"])
+        t.invalidate_metric_history()
+        c=t.update(scene(2.2),2.)[0]
+        self.assertEqual(a["track_id"],c["track_id"])
+        self.assertIsNone(c["speed_m_s"])
+        self.assertIsNotNone(t.update(scene(2.3),2.5)[0]["speed_m_s"])
     def test_unknown_and_reset(self):
         a=np.zeros((64,64,3),np.uint8)
         self.assertEqual(estimate(a,a)["status"],"unknown")

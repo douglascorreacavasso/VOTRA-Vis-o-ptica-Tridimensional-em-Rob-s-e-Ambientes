@@ -29,6 +29,12 @@ class SpatialTracker:
         self.max_gap,self.gate_px,self.gate_m=max_gap,gate_px,gate_m
         self._tracks={}; self._next=1; self._last=None
 
+    def invalidate_metric_history(self):
+        """A camera-motion warning invalidates velocity across the affected interval."""
+        for row in self._tracks.values():
+            row['z']=None
+            row['vz']=None
+
     def update(self, scene, timestamp):
         t=float(timestamp)
         if not math.isfinite(t) or (self._last is not None and t<=self._last):

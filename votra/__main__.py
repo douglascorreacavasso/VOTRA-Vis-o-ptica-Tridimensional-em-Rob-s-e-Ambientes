@@ -142,6 +142,7 @@ def main():
             if motion is not None:
                 scene['image_motion']=motion.update(rgb)
                 if a.fixed_camera and scene['image_motion']['status']!='low_image_motion':
+                    engine.tracker.invalidate_metric_history()
                     scene['metric_velocity_gate']='blocked_by_image_motion_diagnostic'
                     for track in scene['tracks']:
                         for key in ('velocity_xyz_m_s','speed_m_s'):track[key]=None

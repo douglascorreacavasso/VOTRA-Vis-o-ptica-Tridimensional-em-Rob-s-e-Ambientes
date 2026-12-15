@@ -65,3 +65,5 @@ Com duas USB distintas, exige calibração compatível e cena estática; captura
 
 ## Candidato PTSA — diagnóstico de movimento dominante
 Opção --motion-check usa rastreamento óptico bidirecional e ajuste afim robusto, com distribuição espacial mínima; sem evidência retorna unknown. Se --fixed-camera também estiver ativado, o diagnóstico bloqueia exportação de velocidades métricas quando a imagem não apresenta baixo movimento dominante. Não prova que a câmera está fixa: objeto dominante, paralaxe, corte e desfoque podem confundir. Não é SLAM nem pose 3D. Teste: python -m unittest discover -s tests -p test_motion_check.py -v, com 100 translações e pares idênticos sintéticos. Homologação física pendente.
+
+Quando o diagnóstico de movimento bloqueia velocidades, o histórico métrico do rastreador também é invalidado: a próxima observação não calcula velocidade a partir da posição antiga. IDs e rastreamento visual são preservados. Teste de regressão cobre a retomada após invalidação. O modo ainda não comprova imobilidade física.

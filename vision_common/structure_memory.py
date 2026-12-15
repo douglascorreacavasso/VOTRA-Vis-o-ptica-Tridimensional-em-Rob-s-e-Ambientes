@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import cv2
 import numpy as np
-from .structure import read,validate
+from .structure import read,validate,analyze
 
 def describe(rgb):
     validate(rgb)
@@ -22,7 +22,11 @@ def describe(rgb):
 
 def record(rgb):
     p,d=describe(rgb)
-    return dict(schema="vision-structure-memory-v1",shape_px=[rgb.shape[1],rgb.shape[0]],pixel_sha256=hashlib.sha256(str(rgb.shape).encode()+rgb.tobytes()).hexdigest(),
+    r,_,_=analyze(rgb)
+    structure=dict(lines=[q["endpoints_px"] for q in r["lines"][:500]],
+                   curves=[q["contour_px"] for q in r["curves"][:200]],
+                   detail_points_px=r["detail_points_px"][:2000])
+    return dict(structure=structure,schema="vision-structure-memory-v1",shape_px=[rgb.shape[1],rgb.shape[0]],pixel_sha256=hashlib.sha256(str(rgb.shape).encode()+rgb.tobytes()).hexdigest(),
         keypoints_px=p.tolist(),descriptors=d.tolist(),source="observed_pixels",identity_verified=False)
 
 def compare(model,rgb):
@@ -49,6 +53,20 @@ def compare(model,rgb):
     out.update(matches=len(pairs),heldout_support=support,training_support=train,reference_hull_fraction=float(coverage),scale_candidate=zoom)
     if support>=.8 and train>=.7 and coverage>=.06 and .25<=zoom<=4:
         out.update(status="registered_2d_structure_candidate",reference_to_current=M.tolist(),heldout_median_error_px=float(np.median(err)))
+        # Transferred prior observations are hypotheses at the new zoom, not newly observed edges.
+        stored=model.get("structure",{})
+        def transform(rows,limit):
+            if not isinstance(rows,list) or len(rows)>limit:raise ValueError("Invalid stored structure")
+            result=[]
+            for row in rows:
+                pts=np.asarray(row,float).reshape(-1,2)
+                if len(pts)>512 or not np.isfinite(pts).all():raise ValueError("Invalid stored points")
+                result.append((pts@M[:,:2].T+M[:,2]).tolist())
+            return result
+        details=np.asarray(stored.get("detail_points_px",[]),float).reshape(-1,2)
+        if len(details)>2000 or not np.isfinite(details).all():raise ValueError("Invalid stored details")
+        out["transferred_prior"]={"lines_px":transform(stored.get("lines",[]),500),"curves_px":transform(stored.get("curves",[]),200),
+                                  "detail_points_px":(details@M[:,:2].T+M[:,2]).tolist(),"verified_against_current_geometry":False}
     else:out["reason"]="registration_support_failed"
     return out
 

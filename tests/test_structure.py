@@ -23,6 +23,7 @@ class StructureTests(unittest.TestCase):
         self.assertTrue(d["lines"]);self.assertFalse(any(l["mesh_boundary_candidate"] for l in d["lines"]))
         self.assertTrue(d["curves"]);self.assertFalse(any(l["mesh_boundary_candidate"] for l in d["curves"]))
         self.assertEqual(d["surface"]["kind"],"unknown")
+        self.assertTrue(any(q['edge_class']=='lighting_boundary_candidate' for q in d['lines']))
     def test_low_signal_and_contours(self):
         a=scene();a[:20]=0
         m,enh,r=photometric(a);self.assertTrue(m["low_signal"][:20].all());self.assertTrue((enh[:20]==0).all())
@@ -48,6 +49,8 @@ class StructureTests(unittest.TestCase):
         b=cv2.resize(a,None,fx=1.5,fy=1.5);b=np.uint8(b*.75)
         r=compare(m,b);self.assertEqual(r["status"],"registered_2d_structure_candidate",r)
         self.assertAlmostEqual(r["scale_candidate"],1.5,delta=.08)
+        self.assertTrue(r["transferred_prior"]["lines_px"])
+        self.assertFalse(r["transferred_prior"]["verified_against_current_geometry"])
         self.assertEqual(compare(m,np.zeros_like(a))["status"],"unknown")
     def test_micro_detail_native(self):
         a=np.full((1024,1600,3),150,np.uint8);cv2.line(a,(900,700),(918,700),(60,60,60),2)
@@ -55,4 +58,33 @@ class StructureTests(unittest.TestCase):
         self.assertTrue(r["native_scan_complete"])
         self.assertGreater(r["micro_segments_detected"],0)
         self.assertTrue(any(abs(x-909)<25 and abs(y-700)<10 for x,y in r["detail_points_px"]))
+
+
+class SeparationTests(unittest.TestCase):
+    def test_depth_boundary_vs_shadow(self):
+        a=np.full((180,240,3),170,np.uint8);a[:,100:]=85
+        z=np.full(a.shape[:2],2.,np.float32)
+        r,_,_=analyze(a,depth=z,intrinsics=[200,200,120,90])
+        self.assertTrue(r["lines"])
+        self.assertTrue(any(q["edge_class"]=="appearance_on_locally_consistent_depth" for q in r["lines"]))
+        self.assertFalse(any(q["mesh_boundary_candidate"] for q in r["lines"]))
+        z[:,100:]=3.
+        r,_,_=analyze(a,depth=z,intrinsics=[200,200,120,90])
+        self.assertTrue(any(q["mesh_boundary_candidate"] for q in r["lines"]))
+    def test_illumination_stress(self):
+        a=scene()
+        for factor in (.28,.4,.55,.7):
+            b=a.copy();b[:,160:]=np.uint8(b[:,160:]*factor)
+            m,_,_=photometric(b,a)
+            self.assertGreater(m["lighting_change_candidate"][:,180:].mean(),.65)
+            self.assertLess(m["lighting_change_candidate"][:,:140].mean(),.01)
+    def test_export_contract(self):
+        import tempfile,json
+        from pathlib import Path
+        from vision_common.structure import export
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"export";export(scene(),p)
+            r=json.loads((p/"mesh_evidence.json").read_text())
+            self.assertFalse(r["geometry_observations"]);self.assertTrue(r["appearance_observations"])
+            self.assertFalse(r["automatic_mesh_verified"])
 if __name__=="__main__":unittest.main()

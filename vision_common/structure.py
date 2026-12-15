@@ -48,7 +48,8 @@ def photometric(rgb,reference=None):
         # Same declared static scene, two lighting conditions; RGB cannot exclude changed gray paint.
         change=(ratio<.80)&(np.max(abs(chrom-bc),axis=2)<.045)&(bl>.12)&~low&~clipped&(reference.max(axis=2)<253)
         reference_status="aligned_static_scene_declared_not_independently_verified"
-    masks={"low_signal":low,"luminance_only_edge":luminance_only,"chromatic_edge":color,"lighting_change_candidate":change}
+    lighting_boundary=cv2.morphologyEx(change.astype(np.uint8),cv2.MORPH_GRADIENT,np.ones((5,5),np.uint8)).astype(bool)&valid
+    masks={"low_signal":low,"luminance_only_edge":luminance_only,"chromatic_edge":color,"lighting_change_candidate":change,"lighting_boundary_candidate":lighting_boundary}
     return masks,local,dict(low_signal_fraction=float(low.mean()),clipped_fraction=float(clipped.mean()),
         luminance_only_edge_fraction=float(luminance_only.mean()),chromatic_edge_fraction=float(color.mean()),
         lighting_change_candidate_fraction=float(change.mean()),reference_status=reference_status,
@@ -141,9 +142,16 @@ def analyze(rgb,*,reference=None,depth=None,intrinsics=None,mask=None,noise_m=.0
     overview=cv2.resize(rgb,size,interpolation=cv2.INTER_AREA)
     ref=cv2.resize(reference,size,interpolation=cv2.INTER_AREA) if reference is not None else None
     masks,enhanced,photo=photometric(overview,ref)
-    shape_rows=[];depth_edge=np.zeros(size[::-1],bool)
+    shape_rows=[];depth_edge=np.zeros(size[::-1],bool);depth_consistent=np.zeros(size[::-1],bool)
     if depth is not None:
         z=cv2.resize(depth.astype(np.float32),size,interpolation=cv2.INTER_NEAREST)
+        zvalid=np.isfinite(z)&(z>0)
+        # Use local depth range only where every pixel in the neighborhood is measured.
+        # Isolated invalid samples are not treated as discontinuities.
+        full=cv2.erode(zvalid.astype(np.uint8),np.ones((5,5),np.uint8)).astype(bool)
+        safe=np.where(zvalid,z,0).astype(np.float32)
+        delta=cv2.dilate(safe,np.ones((5,5),np.uint8))-cv2.erode(safe,np.ones((5,5),np.uint8))
+        depth_consistent=full&(delta<=np.maximum(4*noise_m,.012*safe))
         for a,b in ((np.s_[:,:-1],np.s_[:,1:]),(np.s_[:-1,:],np.s_[1:,:])):
             u,v=z[a],z[b];ok=np.isfinite(u)&np.isfinite(v)&(u>0)&(v>0)
             with np.errstate(invalid="ignore"):
@@ -153,7 +161,12 @@ def analyze(rgb,*,reference=None,depth=None,intrinsics=None,mask=None,noise_m=.0
     supported=masks["chromatic_edge"]|depth_edge
     edges=cv2.Canny(enhanced,30,90)>0
     unknown=edges&~cv2.dilate(supported.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
-    masks.update(depth_edge=depth_edge,appearance_edge=edges,ambiguous_edge=unknown)
+    masks.update(depth_edge=depth_edge,depth_locally_consistent=depth_consistent,appearance_edge=edges,ambiguous_edge=unknown)
+    depth_band=cv2.dilate(depth_edge.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
+    def support(ox,oy,color_support):
+        ds=float(depth_band[oy,ox].mean());ls=float(masks["lighting_boundary_candidate"][oy,ox].mean());flat=float(depth_consistent[oy,ox].mean())
+        kind="depth_discontinuity_candidate" if ds>=.6 else "lighting_boundary_candidate" if ls>=.6 else "appearance_on_locally_consistent_depth" if flat>=.8 else "chromatic_appearance" if color_support>=.6 else "luminance_or_texture_ambiguous"
+        return dict(depth_edge_support=ds,lighting_boundary_support=ls,locally_consistent_depth_support=flat,chromatic_support=color_support,edge_class=kind,mesh_boundary_candidate=ds>=.6)
     if mask is not None:
         m=cv2.resize(mask.astype(np.uint8),size,interpolation=cv2.INTER_NEAREST)>0
         cs,_=cv2.findContours(m.astype(np.uint8),cv2.RETR_LIST,cv2.CHAIN_APPROX_NONE)
@@ -188,9 +201,8 @@ def analyze(rgb,*,reference=None,depth=None,intrinsics=None,mask=None,noise_m=.0
                 if row["kind"] not in ("circular_arc_candidate","elliptical_curve_candidate"):continue
                 xx,yy=pts.astype(int).T
                 ox=np.clip(np.rint((xx+x)*scale).astype(int),0,size[0]-1);oy=np.clip(np.rint((yy+y)*scale).astype(int),0,size[1]-1)
-                ds=float(depth_edge[oy,ox].mean())
                 row.update(contour_px=(pts[::max(1,len(pts)//160)]+[x,y]).tolist(),basis="appearance_contour",
-                           chromatic_support=float(chrom_support[yy,xx].mean()),depth_edge_support=ds,mesh_boundary_candidate=ds>=.6)
+                           **support(ox,oy,float(chrom_support[yy,xx].mean())))
                 curves.append(row)
             ls=detector.detect(g)[0]
             if ls is None:continue
@@ -203,17 +215,16 @@ def analyze(rgb,*,reference=None,depth=None,intrinsics=None,mask=None,noise_m=.0
                 if tm["low_signal"][yy,xx].mean()>.4:continue
                 color_support=float(chrom_support[yy,xx].mean())
                 ox=np.clip(np.rint((xx+x)*scale).astype(int),0,size[0]-1);oy=np.clip(np.rint((yy+y)*scale).astype(int),0,size[1]-1)
-                ds=float(depth_edge[oy,ox].mean())
+                evidence=support(ox,oy,color_support)
                 native_detail_count+=int(length<24)
                 lines.append(dict(kind="straight_appearance_segment",endpoints_px=[[float(a+x),float(b+y)],[float(c+x),float(d+y)]],
-                    length_px=length,chromatic_support=color_support,depth_edge_support=ds,
-                    mesh_boundary_candidate=ds>=.6,basis="depth_supported" if ds>=.6 else "appearance_only"))
+                    length_px=length,basis="depth_supported" if evidence["mesh_boundary_candidate"] else "appearance_only",**evidence))
             # Full native scan, bounded output; prioritize longer segments after counting.
             if len(lines)>40000:lines=sorted(lines,key=lambda q:-q["length_px"])[:10000]
         if tile_count>=max_tiles:break
     lines=sorted(lines,key=lambda q:-q["length_px"])[:2000]
     surface=depth_surface(depth,intrinsics,mask,noise_m) if depth is not None else dict(kind="unknown",reason="no_calibrated_depth",surface_verified=False)
-    report=dict(schema="vision-structure-v1",shape_px=[W,H],overview_scale=scale,photometry=photo,contours=shape_rows,lines=lines,curves=curves[:2000],detail_points_px=detail_points[:30000],
+    report=dict(schema="vision-structure-v2",shape_px=[W,H],overview_scale=scale,photometry=photo,contours=shape_rows,lines=lines,curves=curves[:2000],detail_points_px=detail_points[:30000],
         native_tiles=tile_count,native_scan_complete=tile_count>=((H+447)//448)*((W+447)//448),micro_segments_detected=native_detail_count,
         surface=surface,mesh_policy="only independent calibrated depth supports metric geometry; RGB contours remain candidates")
     return report,masks,enhanced
@@ -233,6 +244,11 @@ def export(rgb,out,**kwargs):
         cv2.polylines(overlay,[np.rint(q["contour_px"]).astype(np.int32)],True,(40,180,255),1,cv2.LINE_AA)
     Image.fromarray(overlay).save(out/"estrutura.png")
     (out/"estrutura.json").write_text(json.dumps(r,indent=2,allow_nan=False),encoding="utf-8")
+    # Interchange contract for mesh consumers: never treat an appearance-only edge as geometry.
+    constraints=dict(schema="vision-mesh-evidence-v1",shape_px=r["shape_px"],geometry_observations=[q for q in r["lines"]+r["curves"] if q["mesh_boundary_candidate"]],
+        appearance_observations=[q for q in r["lines"]+r["curves"] if not q["mesh_boundary_candidate"]],
+        supplied_contours=r["contours"],surface=r["surface"],hidden_geometry="unknown",automatic_mesh_verified=False)
+    (out/"mesh_evidence.json").write_text(json.dumps(constraints,indent=2,allow_nan=False),encoding="utf-8")
     return r
 
 def main():

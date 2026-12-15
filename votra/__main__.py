@@ -3,42 +3,41 @@ import argparse
 import json
 import time
 from pathlib import Path
-from uuid import uuid4
 import cv2
 import numpy as np
 from .cena3d import Camera, project_depth
 from .visao3d import MonocularDepth
 from .engine import Detector, Engine, depth_for_pair, overlay
 from .timebase import FrameClock
+from .export_bundle import export_directory
 from .calibration import StereoProfile
 
 
 def save(out,rgb,drawn,scene,depth,camera):
-    folder=Path(out)/uuid4().hex
-    folder.mkdir(parents=True)
-    for name,img in (("antes",cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR)),("depois",drawn)):
-        if not cv2.imwrite(str(folder/(name+".png")),img): raise OSError("Falha ao gravar imagem")
-    if depth is not None:
-        metric=scene["mode"]=="metric_calibrated"
-        np.save(folder/("z_m.npy" if metric else "relative.npy"),depth)
-        valid=np.isfinite(depth)&((depth>0) if metric else True)
-        score=np.zeros(depth.shape,np.uint8)
-        if valid.any():
-            lo,hi=np.percentile(depth[valid],[5,95])
-            if hi>lo:
-                v=np.clip((depth[valid]-lo)/(hi-lo),0,1)
-                score[valid]=((1-v if metric else v)*255).astype(np.uint8)
-        heat=cv2.applyColorMap(score,cv2.COLORMAP_TURBO);heat[~valid]=0
-        if not cv2.imwrite(str(folder/"profundidade.png"),heat): raise OSError("Falha ao gravar profundidade")
-        if metric:
-            pts=project_depth(depth,camera)[::4,::4].reshape(-1,3)
-            colors=rgb[::4,::4].reshape(-1,3)
-            ok=np.isfinite(pts).all(axis=1)
-            with (folder/"cena.ply").open("w",encoding="ascii") as f:
-                f.write(f"ply\nformat ascii 1.0\ncomment camera axes X right Y down Z forward meters\nelement vertex {ok.sum()}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n")
-                np.savetxt(f,np.column_stack((pts[ok],colors[ok])),fmt="%.6f %.6f %.6f %d %d %d")
-    (folder/"cena.json").write_text(json.dumps(scene,indent=2,ensure_ascii=False,allow_nan=False),encoding="utf-8")
-    print("Exportado:",folder,flush=True)
+    with export_directory(out) as (folder, final):
+        for name,img in (("antes",cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR)),("depois",drawn)):
+            if not cv2.imwrite(str(folder/(name+".png")),img): raise OSError("Falha ao gravar imagem")
+        if depth is not None:
+            metric=scene["mode"]=="metric_calibrated"
+            np.save(folder/("z_m.npy" if metric else "relative.npy"),depth)
+            valid=np.isfinite(depth)&((depth>0) if metric else True)
+            score=np.zeros(depth.shape,np.uint8)
+            if valid.any():
+                lo,hi=np.percentile(depth[valid],[5,95])
+                if hi>lo:
+                    v=np.clip((depth[valid]-lo)/(hi-lo),0,1)
+                    score[valid]=((1-v if metric else v)*255).astype(np.uint8)
+            heat=cv2.applyColorMap(score,cv2.COLORMAP_TURBO);heat[~valid]=0
+            if not cv2.imwrite(str(folder/"profundidade.png"),heat): raise OSError("Falha ao gravar profundidade")
+            if metric:
+                pts=project_depth(depth,camera)[::4,::4].reshape(-1,3)
+                colors=rgb[::4,::4].reshape(-1,3)
+                ok=np.isfinite(pts).all(axis=1)
+                with (folder/"cena.ply").open("w",encoding="ascii") as f:
+                    f.write(f"ply\nformat ascii 1.0\ncomment camera axes X right Y down Z forward meters\nelement vertex {ok.sum()}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n")
+                    np.savetxt(f,np.column_stack((pts[ok],colors[ok])),fmt="%.6f %.6f %.6f %d %d %d")
+        (folder/"cena.json").write_text(json.dumps(scene,indent=2,ensure_ascii=False,allow_nan=False),encoding="utf-8")
+    print("Exportado:",final,flush=True)
 
 
 def main():

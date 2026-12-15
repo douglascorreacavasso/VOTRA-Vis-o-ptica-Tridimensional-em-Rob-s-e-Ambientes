@@ -1,0 +1,66 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+import cv2
+import numpy as np
+from PIL import Image
+from docx import Document
+from vision_common.media_mining import run,discover,timeline,video_frames,extract_audio
+def reader(frame,lang):return dict(status="ok",words=[],text="TEXTO OCR")
+def speech(path,folder):
+    words=[dict(start_s=.1,end_s=.7,text=" Primeira"),dict(start_s=.8,end_s=1.4,text=" explicação."),
+           dict(start_s=3.1,end_s=3.8,text=" Depois"),dict(start_s=3.9,end_s=4.5,text=" exemplo.")]
+    return dict(status="ok",words=words,segments=[dict(start_s=.1,end_s=4.5,text="Primeira explicação. Depois exemplo.")])
+class MediaTests(unittest.TestCase):
+    def test_mixed_real_video_and_photo(self):
+        import av
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);src=root/"inputs";src.mkdir()
+            a=np.full((160,240,3),255,np.uint8);Image.fromarray(a).save(src/"foto.png")
+            v=src/"aula.mp4"
+            with av.open(str(v),"w") as c:
+                stream=c.add_stream("mpeg4",rate=10);stream.width=240;stream.height=160;stream.pix_fmt="yuv420p"
+                for i in range(60):
+                    frame=a.copy()
+                    if i>=10:cv2.rectangle(frame,(35,35),(185,125),(20,20,20),3);cv2.line(frame,(40,115),(165,50),(30,30,30),3)
+                    if i>=35:cv2.circle(frame,(195,35),6,(0,0,0),-1)
+                    f=av.VideoFrame.from_ndarray(frame,format="bgr24")
+                    for packet in stream.encode(f):c.mux(packet)
+                for packet in stream.encode():c.mux(packet)
+            self.assertEqual(len(list(discover([src,v]))),2)
+            r=run([src,v],root/"out",speech=speech,ocr_reader=reader,interval=.2,stable_s=.6)
+            self.assertEqual(r["status"],"completed",r)
+            folder=root/"out"/"000001"
+            j=json.loads((folder/"dados.json").read_text())
+            self.assertGreaterEqual(len(j["events"]),3)
+            self.assertTrue(any(e["annotated"] for e in j["events"]))
+            self.assertTrue(any(e["extracted_regions"] for e in j["events"]))
+            self.assertEqual(" ".join(x["text"] for x in j["timeline"] if x["kind"]=="speech"),"Primeira explicação. Depois exemplo.")
+            doc=Document(folder/"aula.docx")
+            self.assertGreaterEqual(len(doc.inline_shapes),3)
+            self.assertTrue((root/"out"/"000002"/"original.png").exists())
+            self.assertIsNone(extract_audio(v,root/"none.wav"))
+    def test_real_audio_extraction(self):
+        import av
+        from fractions import Fraction
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=root/"audio.wav"
+            with av.open(str(p),"w") as c:
+                s=c.add_stream("pcm_s16le",rate=16000);s.layout="mono"
+                f=av.AudioFrame.from_ndarray(np.zeros((1,16000),np.int16),format="s16",layout="mono")
+                f.sample_rate=16000;f.pts=0;f.time_base=Fraction(1,16000)
+                for packet in s.encode(f):c.mux(packet)
+                for packet in s.encode():c.mux(packet)
+            r=extract_audio(p,root/"decoded.wav")
+            self.assertEqual(r["samples"],16000)
+    def test_timestamp_insertion(self):
+        rows=timeline(speech(None,None),[dict(time_s=1.5),dict(time_s=4.)])
+        self.assertEqual([x["kind"] for x in rows],["speech","visual","speech","visual","speech"])
+    def test_failure_isolated(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/"bad.jpg").write_bytes(b"invalid")
+            Image.new("RGB",(48,48)).save(root/"good.png")
+            r=run([root],root/"out",ocr_reader=reader)
+            self.assertEqual([x["status"] for x in r["files"]],["failed","completed"])
+if __name__=="__main__":unittest.main()

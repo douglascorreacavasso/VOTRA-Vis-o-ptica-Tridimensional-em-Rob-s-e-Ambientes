@@ -1,0 +1,20 @@
+name: Media mining integration
+on:
+  push:
+    branches: ['ptsa/visao-20261215']
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/desktop.py','.github/workflows/media-mining.yml']
+  pull_request:
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/desktop.py','.github/workflows/media-mining.yml']
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy opencv-python-headless Pillow av python-docx faster-whisper
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng
+      - run: python -m unittest discover -s tests -p test_media_mining.py -v

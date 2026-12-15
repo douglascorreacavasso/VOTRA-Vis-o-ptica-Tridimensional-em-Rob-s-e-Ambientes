@@ -23,7 +23,8 @@ def build():
           "--workpath",str(work/"work"),"--specpath",str(work),"--distpath",str(ROOT/"dist-native"),
           "--add-data",str(cfg)+os.pathsep+".",
           "--exclude-module","torch","--exclude-module","torchvision","--exclude-module","transformers",
-          "--exclude-module","timm","--exclude-module","matplotlib","--collect-submodules","vision_common"]
+          "--exclude-module","timm","--exclude-module","matplotlib","--collect-submodules","vision_common",
+          "--collect-all","faster_whisper","--collect-all","ctranslate2","--collect-all","av","--collect-all","docx","--collect-all","onnxruntime"]
     for path in CFG["python_paths"]:args.extend(["--paths",str(ROOT/path)])
     for module in sorted(set(config["tools"].values())|set(config.get("native_extra",[]))):
         args.extend(["--hidden-import",module])

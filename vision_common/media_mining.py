@@ -1,0 +1,374 @@
+"""Local batch mining of photographs and lectures, with time-aligned illustrated transcription."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import wave
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+PHOTOS={".jpg",".jpeg",".png",".bmp",".tif",".tiff",".webp"}
+VIDEOS={".mp4",".mkv",".mov",".avi",".webm",".m4v",".mpeg",".mpg",".wmv",".ts"}
+EXTENSIONS=PHOTOS|VIDEOS
+
+def discover(inputs):
+    seen=set()
+    for value in inputs:
+        p=Path(value).expanduser()
+        if not p.exists():raise FileNotFoundError(p)
+        candidates=sorted(p.rglob("*"),key=lambda x:str(x).casefold()) if p.is_dir() else [p]
+        for f in candidates:
+            if not f.is_file() or f.suffix.lower() not in EXTENSIONS:continue
+            f=f.resolve()
+            if f not in seen:
+                seen.add(f);yield f
+
+def digest(path):
+    h=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for b in iter(lambda:f.read(1024*1024),b""):h.update(b)
+    return h.hexdigest()
+
+def write_json(path,data):
+    p=Path(path);tmp=p.with_suffix(p.suffix+".tmp")
+    tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
+    tmp.replace(p)
+
+def save_img(path,bgr):
+    Image.fromarray(cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)).save(path)
+
+def visual_facts(bgr):
+    h,w=bgr.shape[:2]
+    small=cv2.resize(bgr,(min(w,960),max(1,round(h*min(w,960)/w))),interpolation=cv2.INTER_AREA)
+    gray=cv2.cvtColor(small,cv2.COLOR_BGR2GRAY)
+    edge=cv2.Canny(gray,50,150)
+    return dict(width_px=w,height_px=h,mean_brightness=float(gray.mean()),edge_fraction=float((edge>0).mean()),
+                laplacian_variance=float(cv2.Laplacian(gray,cv2.CV_64F).var()),
+                metric_scope="visual_statistics_not_semantic_confidence")
+
+def ocr(bgr,language="por+eng"):
+    if not shutil.which("tesseract"):
+        return dict(status="unavailable",reason="Tesseract not installed",words=[],text="")
+    ok,buf=cv2.imencode(".png",bgr)
+    if not ok:raise ValueError("Cannot encode OCR image")
+    try:
+        p=subprocess.run(["tesseract","stdin","stdout","-l",language,"tsv"],input=buf.tobytes(),
+                         capture_output=True,timeout=90)
+        if p.returncode:
+            return dict(status="failed",reason=p.stderr.decode("utf-8","replace")[-600:],words=[],text="")
+        import csv,io
+        words=[]
+        for row in csv.DictReader(io.StringIO(p.stdout.decode("utf-8","replace")),delimiter="\t"):
+            if not (row.get("text") or "").strip():continue
+            try:
+                score=float(row["conf"])
+                if not math.isfinite(score) or score<0:continue
+                words.append(dict(text=row["text"].strip(),ocr_confidence_0_100=score,
+                    bbox_px=[int(row[k]) for k in ("left","top","width","height")]))
+            except (ValueError,KeyError):continue
+        return dict(status="ok",words=words,text=" ".join(w["text"] for w in words))
+    except subprocess.TimeoutExpired:
+        return dict(status="failed",reason="OCR timeout",words=[],text="")
+
+def diagram_candidates(bgr):
+    """Propose large bordered visual regions, not verified infographics."""
+    h,w=bgr.shape[:2];scale=min(1,960/max(h,w))
+    a=cv2.resize(bgr,(max(1,round(w*scale)),max(1,round(h*scale))),interpolation=cv2.INTER_AREA)
+    g=cv2.cvtColor(a,cv2.COLOR_BGR2GRAY)
+    edges=cv2.morphologyEx(cv2.Canny(g,50,150),cv2.MORPH_CLOSE,np.ones((7,7),np.uint8))
+    cs,_=cv2.findContours(edges,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+    boxes=[]
+    for c in cs:
+        x,y,W,H=cv2.boundingRect(c);fraction=W*H/(g.shape[0]*g.shape[1])
+        if .025<=fraction<=.94 and min(W,H)>=28:
+            X,Y=min(w,math.ceil((x+W)/scale)),min(h,math.ceil((y+H)/scale))
+            x,y=int(x/scale),int(y/scale)
+            boxes.append(dict(bbox_px=[x,y,X-x,Y-y],area_fraction=fraction,
+                              kind="visual_region_candidate",semantic_label_verified=False))
+    return sorted(boxes,key=lambda a:-a["area_fraction"])[:8]
+
+def difference(a,b):
+    if a.shape!=b.shape:return 1.,None
+    h,w=a.shape[:2];scale=min(1,960/max(h,w))
+    size=(max(1,round(w*scale)),max(1,round(h*scale)))
+    x=cv2.resize(a,size,interpolation=cv2.INTER_AREA);y=cv2.resize(b,size,interpolation=cv2.INTER_AREA)
+    d=np.abs(x.astype(np.int16)-y.astype(np.int16)).max(axis=2)
+    mask=(d>=24).astype(np.uint8)
+    n,_,stats,_=cv2.connectedComponentsWithStats(mask,8)
+    boxes=[v for v in stats[1:] if v[4]>=max(3,mask.size*.000015)]
+    if not boxes:return float(mask.mean()),None
+    x0=min(int(v[0]) for v in boxes);y0=min(int(v[1]) for v in boxes)
+    x1=max(int(v[0]+v[2]) for v in boxes);y1=max(int(v[1]+v[3]) for v in boxes)
+    X,Y=int(x0/scale),int(y0/scale)
+    return float(mask.mean()),[X,Y,min(w,math.ceil(x1/scale))-X,min(h,math.ceil(y1/scale))-Y]
+
+def marked(frame,box):
+    im=frame.copy()
+    if box is not None:
+        x,y,w,h=box;H,W=im.shape[:2];center=(min(W-1,x+w//2),min(H-1,y+h//2))
+        start=(min(W-1,max(0,center[0]+(-80 if center[0]>W/2 else 80))),
+               min(H-1,max(0,center[1]+(-65 if center[1]>H/2 else 65))))
+        thickness=max(2,round(min(H,W)/270))
+        cv2.rectangle(im,(x,y),(min(W-1,x+w-1),min(H-1,y+h-1)),(0,180,255),thickness)
+        cv2.arrowedLine(im,start,center,(0,0,255),thickness+1,tipLength=.28)
+    return im
+
+def video_frames(path,interval):
+    import av
+    with av.open(str(path)) as container:
+        if not container.streams.video:raise ValueError("No video stream")
+        stream=container.streams.video[0]
+        origin=float(container.start_time/av.time_base) if container.start_time is not None else 0.
+        last=None;next_time=-float("inf");tail=None
+        for frame in container.decode(stream):
+            if frame.pts is None or frame.time_base is None:raise ValueError("Frame without presentation timestamp")
+            t=float(frame.pts*frame.time_base)-origin
+            if t<-.05 or (last is not None and t<last-1e-6):raise ValueError("Unsupported video timestamp sequence")
+            t=max(0.,t);last=t
+            if frame.width*frame.height>7680*4320:raise ValueError("Frame exceeds 8K budget")
+            tail=frame
+            if t+1e-6>=next_time:
+                yield t,frame.to_ndarray(format="bgr24");next_time=t+interval;tail=None
+        if tail is not None:yield last,tail.to_ndarray(format="bgr24")
+
+def extract_audio(path,wav):
+    """Decode first audio stream into 16 kHz mono PCM, preserving PTS gaps."""
+    import av
+    with av.open(str(path)) as c:
+        if not c.streams.audio:return None
+        stream=c.streams.audio[0]
+        origin=float(c.start_time/av.time_base) if c.start_time is not None else 0.
+        res=av.AudioResampler(format="s16",layout="mono",rate=16000)
+        pos=0;gaps=0
+        with wave.open(str(wav),"wb") as out:
+            out.setnchannels(1);out.setsampwidth(2);out.setframerate(16000)
+            def push(frame):
+                nonlocal pos,gaps
+                if frame.pts is None or frame.time_base is None:raise ValueError("Audio frame missing PTS")
+                start=round((float(frame.pts*frame.time_base)-origin)*16000)
+                data=np.asarray(frame.to_ndarray(),dtype="<i2").reshape(-1)
+                gap=start-pos
+                if gap>0:
+                    if gap>16000*600:raise ValueError("Audio timestamp gap exceeds 10 minutes")
+                    gaps+=gap
+                    while gap:
+                        n=min(gap,16000);out.writeframesraw(b"\0\0"*n);pos+=n;gap-=n
+                if start<pos:data=data[min(len(data),pos-start):]
+                out.writeframesraw(data.tobytes());pos+=len(data)
+            for f in c.decode(stream):
+                for a in res.resample(f):push(a)
+            for a in res.resample(None):push(a)
+        return dict(samples=pos,sample_rate=16000,inserted_silence_samples=gaps,timeline="container_presentation_time")
+
+class Speech:
+    def __init__(self,model="small",language="pt",download=False,device="cpu"):
+        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None
+    def __call__(self,path,folder):
+        with tempfile.TemporaryDirectory() as d:
+            wav=Path(d)/"audio.wav"
+            info=extract_audio(path,wav)
+            if info is None:return dict(status="no_audio",segments=[],words=[])
+            if not info["samples"]:return dict(status="no_audio_samples",segments=[],words=[])
+            if self.model is None:
+                from faster_whisper import WhisperModel
+                self.model=WhisperModel(self.model_name,device=self.device,compute_type="int8" if self.device=="cpu" else "float16",
+                                        local_files_only=not self.download)
+            segs,meta=self.model.transcribe(str(wav),language=None if self.language=="auto" else self.language,
+                    word_timestamps=True,vad_filter=True,beam_size=5)
+            segments=[];words=[];all_word_times=True
+            for s in segs:
+                row=dict(start_s=float(s.start),end_s=float(s.end),text=s.text,
+                         avg_logprob=float(s.avg_logprob),no_speech_probability=float(s.no_speech_prob))
+                segments.append(row)
+                if not s.words and s.text.strip():all_word_times=False
+                for w in s.words or []:
+                    if w.start is not None and w.end is not None:
+                        words.append(dict(start_s=float(w.start),end_s=float(w.end),text=w.word,
+                                          model_word_probability=float(w.probability)))
+                    else:all_word_times=False
+            return dict(status="ok",language=meta.language,language_probability=float(meta.language_probability),
+                        model=self.model_name,device=self.device,audio=info,segments=segments,words=words if all_word_times else [],
+                        alignment_granularity="word" if all_word_times else "segment")
+
+def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
+    stem=f"frame-{idx:06d}"
+    path=folder/(stem+".png");save_img(path,frame)
+    annotation=None
+    if box is not None:
+        annotation=folder/(stem+"-arrow.jpg")
+        Image.fromarray(cv2.cvtColor(marked(frame,box),cv2.COLOR_BGR2RGB)).save(annotation,quality=93)
+    crops=[]
+    for i,row in enumerate(diagram_candidates(frame)):
+        x,y,w,h=row["bbox_px"];p=folder/(stem+f"-region-{i:02d}.jpg")
+        Image.fromarray(cv2.cvtColor(frame[y:y+h,x:x+w],cv2.COLOR_BGR2RGB)).save(p,quality=94)
+        crops.append(dict(row,file=p.name))
+    return dict(time_s=round(t,6),kind=kind,frame=path.name,annotated=annotation.name if annotation else None,
+                changed_bbox_px=box,changed_fraction=delta,action_verified=False,
+                visual=visual_facts(frame),ocr=ocr_reader(frame,language),extracted_regions=crops)
+
+def mine_video(path,folder,interval=.25,stable_s=.8,periodic_s=30.,language="por+eng",ocr_reader=ocr,frame_reader=video_frames):
+    events=[];anchor=prev=None;last_t=None;last_capture=0.;pending=False;stable_since=None
+    for t,frame in frame_reader(path,interval):
+        if anchor is None:
+            events.append(capture_event(folder,t,frame,None,"initial_frame",0.,language,ocr_reader,len(events)))
+            anchor=prev=frame;last_t=t;last_capture=t;continue
+        if t<last_t:raise ValueError("Non-monotonic sample timestamps")
+        change,box=difference(anchor,frame);motion,motion_box=difference(prev,frame)
+        if change>=.00012 and box is not None:pending=True
+        if pending:
+            if motion<.00012 or motion_box is None:
+                if stable_since is None:stable_since=last_t
+            else:stable_since=None
+            if stable_since is not None and t-stable_since>=stable_s and box is not None and change>=.00012:
+                kind="stable_visual_change" if change>=.008 else "localized_visual_change"
+                events.append(capture_event(folder,t,frame,box,kind,change,language,ocr_reader,len(events)))
+                anchor=frame;last_capture=t;pending=False;stable_since=None
+            elif stable_since is not None and t-stable_since>=stable_s and box is None:
+                pending=False;stable_since=None
+        # Preserve brief local changes while a screen demonstration remains dynamic.
+        # A changed region does not establish a click or its cause.
+        if pending and motion_box is not None and .00012<=motion<.008 and t-last_capture>=1.5:
+            events.append(capture_event(folder,t,frame,motion_box,"transient_local_change",motion,language,ocr_reader,len(events)))
+            last_capture=t
+        if t-last_capture>=periodic_s:
+            events.append(capture_event(folder,t,frame,box,"periodic_snapshot",change,language,ocr_reader,len(events)))
+            anchor=frame;last_capture=t;pending=False;stable_since=None
+        prev=frame;last_t=t
+    if prev is None:raise ValueError("No decoded video frames")
+    if last_t>last_capture+1e-6:
+        change,box=difference(anchor,prev)
+        events.append(capture_event(folder,last_t,prev,box,"final_frame",change,language,ocr_reader,len(events)))
+    return events
+
+def timeline(speech,events):
+    """Word-end alignment, retaining every recognised word and original time."""
+    words=speech.get("words") or []
+    # Segment fallback preserves recognised text where word timestamps are unavailable.
+    units=words if words else speech.get("segments",[])
+    rows=[];buffer=[];start=None;end=None;i=0
+    def flush():
+        nonlocal buffer,start,end
+        if buffer:rows.append(dict(kind="speech",start_s=start,end_s=end,text="".join(buffer).strip()))
+        buffer=[];start=end=None
+    for event in sorted(events,key=lambda e:e["time_s"]):
+        t=event["time_s"]
+        while i<len(units) and units[i]["end_s"]<=t:
+            u=units[i]
+            if start is None:start=u["start_s"]
+            end=u["end_s"];buffer.append(u["text"] if words else u["text"]+" ");i+=1
+        flush();rows.append(dict(kind="visual",time_s=t,event=event))
+    while i<len(units):
+        u=units[i]
+        if start is None:start=u["start_s"]
+        end=u["end_s"];buffer.append(u["text"] if words else u["text"]+" ");i+=1
+    flush()
+    return rows
+
+def stamp(t):
+    ms=round(t*1000);h,rem=divmod(ms,3600000);m,rem=divmod(rem,60000);s,ms=divmod(rem,1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
+
+def documents(folder,source,report):
+    from docx import Document
+    from docx.shared import Inches
+    doc=Document();doc.add_heading(source.name,0)
+    note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados. Tempos de vídeo por PTS; fala por estimativa do modelo."
+    doc.add_paragraph(note)
+    doc.add_paragraph("Estado da transcrição: "+report["speech"]["status"])
+    lines=["# "+source.name,"",note,"","Estado da transcrição: "+report["speech"]["status"],""]
+    for row in report["timeline"]:
+        if row["kind"]=="speech":
+            label=f"[{stamp(row['start_s'])} – {stamp(row['end_s'])}]"
+            doc.add_paragraph(label+" "+row["text"]);lines.extend([label+" "+row["text"],""])
+        else:
+            e=row["event"];title=f"[{stamp(e['time_s'])}] Evidência visual — {e['kind']}"
+            doc.add_heading(title,2);lines.extend(["## "+title,""])
+            img=e["annotated"] or e["frame"]
+            doc.add_picture(str(folder/img),width=Inches(5.9));lines.extend([f"![Evidência visual]({img})",""])
+            if e["ocr"]["text"]:
+                doc.add_paragraph("OCR: "+e["ocr"]["text"]);lines.extend(["OCR: "+e["ocr"]["text"],""])
+            if e["annotated"]:doc.add_paragraph("Original sem marcação: "+e["frame"])
+            for region in e["extracted_regions"]:
+                doc.add_paragraph("Recorte visual candidato: "+region["file"])
+                doc.add_picture(str(folder/region["file"]),width=Inches(4.5))
+                lines.extend([f"![Recorte visual candidato]({region['file']})",""])
+    doc.save(folder/"aula.docx")
+    (folder/"aula.md").write_text("\n".join(lines),encoding="utf-8")
+    speech=report["speech"]
+    (folder/"transcricao.txt").write_text("\n".join(f"[{stamp(s['start_s'])} – {stamp(s['end_s'])}] {s['text'].strip()}" for s in speech.get("segments",[]))+"\n",encoding="utf-8")
+
+def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_language="por+eng",ocr_reader=ocr,frame_reader=video_frames,progress=print):
+    if not all(math.isfinite(v) for v in (interval,stable_s,periodic_s)) or not .05<=interval<=5 or not interval<=stable_s<=10 or not stable_s<=periodic_s<=300:
+        raise ValueError("Invalid sampling/stability settings")
+    if not isinstance(ocr_language,str) or not ocr_language or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+" for c in ocr_language):
+        raise ValueError("Invalid OCR language")
+    out=Path(out).resolve()
+    if out.exists():raise FileExistsError("Choose a new output folder")
+    paths=list(discover(inputs))
+    if not paths:raise ValueError("No supported photos or videos found")
+    out.mkdir(parents=True,exist_ok=False)
+    batch=dict(schema="vision-media-mining-v1",status="running",files=[],total=len(paths),
+               settings=dict(sample_interval_s=interval,stable_s=stable_s,periodic_s=periodic_s,
+                   ocr_language=ocr_language,word_alignment="visual inserted after words ending at or before frame PTS"))
+    write_json(out/"manifest.json",batch)
+    for i,path in enumerate(paths,1):
+        folder=out/f"{i:06d}";folder.mkdir()
+        item=dict(source=str(path),folder=folder.name,status="running")
+        batch["files"].append(item);write_json(out/"manifest.json",batch)
+        progress(f"[{i}/{len(paths)}] {path.name}",flush=True)
+        try:
+            item["sha256"]=digest(path);item["size_bytes"]=path.stat().st_size
+            if path.suffix.lower() in PHOTOS:
+                with Image.open(path) as im:
+                    if im.width*im.height>7680*4320:raise ValueError("Photo exceeds 8K budget")
+                    frame=cv2.cvtColor(np.array(ImageOps.exif_transpose(im).convert("RGB")),cv2.COLOR_RGB2BGR)
+                original=folder/("original"+path.suffix.lower());shutil.copy2(path,original)
+                events=[capture_event(folder,0.,frame,None,"photo",0.,ocr_language,ocr_reader)]
+                audio=dict(status="not_applicable_photo",segments=[],words=[])
+            else:
+                events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader)
+                if speech is None:audio=dict(status="visual_only",segments=[],words=[])
+                else:
+                    try:audio=speech(path,folder)
+                    except Exception as exc:audio=dict(status="failed",error=str(exc),segments=[],words=[])
+            report=dict(schema="vision-media-item-v1",source=str(path),source_sha256=item["sha256"],
+                        speech=audio,events=events,timeline=timeline(audio,events),
+                        complete_semantic_mining_verified=False)
+            write_json(folder/"dados.json",report);documents(folder,path,report)
+            item.update(status="partial" if audio["status"] in ("failed","visual_only") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
+                        speech_status=audio["status"],visual_events=len(events),document="aula.docx")
+        except Exception as exc:
+            item.update(status="failed",error=str(exc))
+        write_json(out/"manifest.json",batch)
+    batch["status"]="completed" if all(x["status"]=="completed" for x in batch["files"]) else "completed_with_issues"
+    write_json(out/"manifest.json",batch)
+    progress("Resultado: "+str(out),flush=True)
+    return batch
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("inputs",nargs="*",help="Files and/or folders (recursive)")
+    p.add_argument("--input-list",help="UTF-8 JSON array of selected paths")
+    p.add_argument("--out",required=True);p.add_argument("--model",default="small")
+    p.add_argument("--language",default="pt");p.add_argument("--ocr-language",default="por+eng")
+    p.add_argument("--interval",type=float,default=.25);p.add_argument("--stable",type=float,default=.8)
+    p.add_argument("--periodic",type=float,default=30.);p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
+    p.add_argument("--visual-only",action="store_true");p.add_argument("--download-model",action="store_true");p.add_argument("--consent",action="store_true")
+    a=p.parse_args()
+    if not a.consent:p.error("Authorize local processing of selected media")
+    inputs=list(a.inputs)
+    if a.input_list:
+        extra=json.loads(Path(a.input_list).read_text(encoding="utf-8"))
+        if not isinstance(extra,list) or any(not isinstance(x,str) for x in extra):p.error("Invalid input list")
+        inputs+=extra
+    if not inputs:p.error("Select files or folders")
+    r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device),
+          interval=a.interval,stable_s=a.stable,periodic_s=a.periodic,ocr_language=a.ocr_language)
+    if r["status"]!="completed":raise SystemExit(2)
+if __name__=="__main__":main()

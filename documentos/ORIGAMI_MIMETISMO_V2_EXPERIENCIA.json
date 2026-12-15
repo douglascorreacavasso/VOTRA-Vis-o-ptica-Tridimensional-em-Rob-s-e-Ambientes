@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-15",
+  "project": "ORIGAMI Mesa de Mimetismo Fotográfico V2",
+  "source": "Funções individuais copiadas dos arquivos oficiais consultados e executadas com NumPy 2.3.5 / OpenCV 4.13.0. Não foram executados os aplicativos completos.",
+  "scenes": 27,
+  "design": "Hexágonos sintéticos sobre fundo uniforme, 3 intensidades de fundo, 3 contrastes, 3 deslocamentos. Dois pixels artificiais; restauração ideal conhecida por construção.",
+  "training": false,
+  "real_photos": 0,
+  "origami_pr": "https://github.com/douglascorreacavasso/ORIGAMI/pull/20",
+  "repository": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+  "source_file": "votra/ocrota_quality.py",
+  "source_blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "result": {
+    "functions": [
+      "inspect_region"
+    ],
+    "zero_metric_samples_without_depth": 27,
+    "limitation": "Somente inspeção de região sem calibração; nenhuma inferência monocular, estéreo ou métrica executada."
+  }
+}

@@ -32,3 +32,28 @@ def stereo_sensitivity(z,fx,baseline,delta_px=.5):
     if not all(math.isfinite(x) and x>0 for x in (z,fx,baseline,delta_px)):
         raise ValueError("positive finite inputs required")
     return float(z*z*delta_px/(fx*baseline))
+
+
+def localized_optical_quality(rgb):
+    """Extra evidence for sparse line drawings; never overrides global warnings.
+
+    Overlapping tiles are correlated. A positive signal can also be noise or
+    texture; it does not certify sharpness, contours, topology or calibration.
+    """
+    if not isinstance(rgb,np.ndarray) or rgb.ndim!=3 or rgb.shape[2]!=3 or rgb.dtype!=np.uint8 or min(rgb.shape[:2])<1:
+        raise ValueError("Expected nonempty uint8 RGB image")
+    global_quality=optical_quality(rgb)
+    gray=cv2.cvtColor(rgb,cv2.COLOR_RGB2GRAY)
+    h,w=gray.shape
+    scale=min(1.,640/max(h,w))
+    if scale<1:gray=cv2.resize(gray,(max(1,round(w*scale)),max(1,round(h*scale))),interpolation=cv2.INTER_AREA)
+    tiles=[]
+    for x,y,X,Y in tile_windows(*gray.shape,grid=4):
+        t=gray[y:Y,x:X]
+        contrast=float(np.percentile(t,99)-np.percentile(t,1))
+        detail=float(cv2.Laplacian(t,cv2.CV_64F).var())
+        tiles.append(dict(bbox_analysis_px=[x,y,X,Y],contrast_p01_p99=contrast,laplacian_variance=detail,signal=bool(contrast>=30 and detail>=20)))
+    hits=sum(t['signal'] for t in tiles)
+    return dict(global_quality=global_quality,tiles=tiles,signal_tiles=hits,
+                sparse_detail_signal=(hits>=2 if tiles else None),
+                basis="experimental_correlated_tile_heuristic_not_calibrated")

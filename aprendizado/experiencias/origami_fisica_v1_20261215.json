@@ -1,0 +1,41 @@
+{
+  "schema": "origami-physics-fixture-v1",
+  "date": "2026-12-15",
+  "source": "douglascorreacavasso/ORIGAMI",
+  "execution": "Python/NumPy/OpenCV; rotinas selecionadas transcritas do código lido e executadas isoladamente em bancada sintética",
+  "training": "fixture rotulada para futura ingestão; nenhum peso neural atualizado; sem homologação de aplicativo",
+  "labels": {
+    "control": "esperado válido no teste",
+    "fault": "falha plantada e detectada"
+  },
+  "status": "synthetic_test_pass",
+  "tool": "VOTRA",
+  "source_blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "routine": "votra/ocrota_quality.py::inspect_region",
+  "input": {
+    "roi": [
+      24,
+      24,
+      40,
+      40
+    ],
+    "foreground": 255,
+    "control_depth_m": 1,
+    "fault_depth": "NaN após filtro OTA"
+  },
+  "expected": {
+    "control_samples": 256,
+    "fault_samples": 0
+  },
+  "observed": {
+    "control_samples": 256,
+    "control_p10_median_p90": [
+      1,
+      1,
+      1
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  },
+  "rule": "Sem amostras métricas válidas, não inventar distância."
+}

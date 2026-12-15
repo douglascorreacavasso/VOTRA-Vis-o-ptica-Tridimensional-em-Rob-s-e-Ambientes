@@ -69,6 +69,8 @@ def main():
     p.add_argument("--map-out",help="Salvar mapa local novo ao encerrar; exige pose relativa e cena estatica")
     p.add_argument("--relative-pose-static-scene",action="store_true",help="Pose relativa estereo; declara cena estatica e retificada")
     p.add_argument("--motion-check",action="store_true",help="Diagnostico de movimento dominante; nao prova camera fixa")
+    p.add_argument("--material-model",help="Modelo local supervisionado de aparencia de materiais")
+    p.add_argument("--material-threshold",type=float,default=.8)
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
     p.add_argument("--max-frames",type=int,default=0)
@@ -108,7 +110,9 @@ def main():
             raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
         p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
-    engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
+    from vision_common.annotate import load
+    material_model=load(a.material_model) if a.material_model else None
+    engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold,material_model=material_model,material_threshold=a.material_threshold)
     source=int(a.source) if a.source.isdecimal() else a.source
     dual=a.right_camera is not None
     if dual:

@@ -140,12 +140,13 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None,
 
 
 class Engine:
-    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False, grid=2, threshold=.65):
+    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False, grid=2, threshold=.65, material_model=None, material_threshold=.8):
         self.detector,self.mono,self.tiled=detector,mono,tiled
         self.tracker=SpatialTracker(fixed_camera=fixed_camera)
         self.segment=bool(segment)
         self.grid,self.threshold=grid,threshold
         self.memory=ObservationMemory()
+        self.material_model,self.material_threshold=material_model,material_threshold
 
     def process(self,rgb,timestamp,*,depth=None,camera=None):
         t0=perf_counter()
@@ -155,6 +156,9 @@ class Engine:
         t2=perf_counter()
         scene=describe_objects(rgb,detections,
                                relative=relative,depth=depth,camera=camera,segment=self.segment)
+        if self.material_model is not None:
+            from vision_common.annotate import annotate
+            annotate(rgb,scene["regions"],self.material_model,self.material_threshold)
         scene["tracks"]=self.tracker.update(scene,timestamp)
         scene["graph"]=build_graph(scene)
         scene["observation_memory"]=self.memory.update(scene,timestamp)

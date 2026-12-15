@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-15",
+  "before_blob": "b78f2c30199cf3171b8d76208b4596dfe1014623",
+  "after_blob": "03796c68b2bcf668f6f67b8b3805e5b9c543e67c",
+  "local_executed_blob": "03796c68b2bcf668f6f67b8b3805e5b9c543e67c",
+  "test_blob_local": "a1545fed024a35c4199991b80a90b7803e9a8af8",
+  "runtime": {
+    "opencv": "4.13.0",
+    "numpy": "2.3.5"
+  },
+  "summary": [
+    {
+      "thickness": 1,
+      "kind": "clear",
+      "n": 48,
+      "global_low": 48,
+      "local_signal": 48
+    },
+    {
+      "thickness": 1,
+      "kind": "low",
+      "n": 48,
+      "global_low": 48,
+      "local_signal": 0
+    },
+    {
+      "thickness": 1,
+      "kind": "blur",
+      "n": 48,
+      "global_low": 48,
+      "local_signal": 0
+    },
+    {
+      "thickness": 2,
+      "kind": "clear",
+      "n": 48,
+      "global_low": 24,
+      "local_signal": 48
+    },
+    {
+      "thickness": 2,
+      "kind": "low",
+      "n": 48,
+      "global_low": 48,
+      "local_signal": 0
+    },
+    {
+      "thickness": 2,
+      "kind": "blur",
+      "n": 48,
+      "global_low": 24,
+      "local_signal": 0
+    },
+    {
+      "thickness": 4,
+      "kind": "clear",
+      "n": 48,
+      "global_low": 12,
+      "local_signal": 48
+    },
+    {
+      "thickness": 4,
+      "kind": "low",
+      "n": 48,
+      "global_low": 48,
+      "local_signal": 0
+    },
+    {
+      "thickness": 4,
+      "kind": "blur",
+      "n": 48,
+      "global_low": 0,
+      "local_signal": 0
+    }
+  ],
+  "noise": [
+    {
+      "sd": 0,
+      "signal": false,
+      "tiles": 0
+    },
+    {
+      "sd": 2,
+      "signal": false,
+      "tiles": 0
+    },
+    {
+      "sd": 10,
+      "signal": true,
+      "tiles": 16
+    },
+    {
+      "sd": 30,
+      "signal": true,
+      "tiles": 16
+    }
+  ],
+  "global_results_preserved": 432,
+  "small_image": "inconclusive",
+  "status": "experimental; separate optional function; no production caller changed",
+  "training": "deterministic heuristic, not neural training",
+  "limits": "The same synthetic shape family was used to select and evaluate thresholds. Noise can trigger signal; not a contour classifier, not independent holdout or physical imaging."
+}

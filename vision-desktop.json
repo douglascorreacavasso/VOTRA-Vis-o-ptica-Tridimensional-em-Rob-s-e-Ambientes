@@ -15,7 +15,9 @@
     "Cobertura 360": "vision_common.coverage",
     "Teste 4K/8K": "vision_common.hires",
     "Reconstrução orbital 360": "vision_common.orbit",
-    "Processar vídeos e fotos": "vision_common.media_mining"
+    "Processar vídeos e fotos": "vision_common.media_mining",
+    "Estruturas, curvas e iluminação": "vision_common.structure",
+    "Memória estrutural e zoom": "vision_common.structure_memory"
   },
   "native_tools": {
     "Grafo de poses": "votra.pose_graph",
@@ -25,7 +27,9 @@
     "Teste 4K/8K": "vision_common.hires",
     "Reconstrução orbital 360": "vision_common.orbit",
     "Verificar evidências": "votra.export_bundle",
-    "Processar vídeos e fotos": "vision_common.media_mining"
+    "Processar vídeos e fotos": "vision_common.media_mining",
+    "Estruturas, curvas e iluminação": "vision_common.structure",
+    "Memória estrutural e zoom": "vision_common.structure_memory"
   },
   "native_extra": []
 }

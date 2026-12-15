@@ -70,7 +70,7 @@ def depth_for_pair(left,right,camera,baseline_m,disparities=96,offset_px=0):
     return metric_depth(d,camera.fx,baseline_m,offset_px)
 
 
-def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None, segment=False):
+def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None, segment=False, structure=False):
     """Box-center patch is a candidate surface, not a verified instance mask.
     Optical Z, not Euclidean range. Low support and mixed depths abstain."""
     rgb_check(rgb)
@@ -134,19 +134,28 @@ def describe_objects(rgb, detections, *, relative=None, depth=None, camera=None,
                         limits=np.percentile(pts,[10,90],axis=0)
                         row["visible_extent_xyz_m"]=(limits[1]-limits[0]).tolist()
                 else: row["depth_status"]="mixed_depth"
+        if structure:
+            row["surface_structure"]=dict(kind="unknown",reason="no_calibrated_depth",surface_verified=False)
+            if depth is not None:
+                from vision_common.structure import depth_surface
+                if min(mask.shape)>=8:
+                    row["surface_structure"]=depth_surface(depth[b:e,a:c],(camera.fx,camera.fy,camera.cx-a,camera.cy-b),mask)
+                    row["surface_structure"]["region_basis"]=row["geometry_basis"]
+                else:row["surface_structure"]["reason"]="patch_too_small"
         regions.append(row)
     return dict(source="camera",mode="metric_calibrated" if depth is not None else
                 ("relative_mono" if relative is not None else "unknown"),regions=regions)
 
 
 class Engine:
-    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False, grid=2, threshold=.65, material_model=None, material_threshold=.8):
+    def __init__(self, detector, mono=None, tiled=False, fixed_camera=False, segment=False, grid=2, threshold=.65, material_model=None, material_threshold=.8, structure=False):
         self.detector,self.mono,self.tiled=detector,mono,tiled
         self.tracker=SpatialTracker(fixed_camera=fixed_camera)
         self.segment=bool(segment)
         self.grid,self.threshold=grid,threshold
         self.memory=ObservationMemory()
         self.material_model,self.material_threshold=material_model,material_threshold
+        self.structure=bool(structure)
 
     def process(self,rgb,timestamp,*,depth=None,camera=None):
         t0=perf_counter()
@@ -155,10 +164,15 @@ class Engine:
         detections=detect_multiscale(self.detector,rgb,self.tiled,self.threshold,self.grid)
         t2=perf_counter()
         scene=describe_objects(rgb,detections,
-                               relative=relative,depth=depth,camera=camera,segment=self.segment)
+                               relative=relative,depth=depth,camera=camera,segment=self.segment,structure=self.structure)
         if self.material_model is not None:
             from vision_common.annotate import annotate
             annotate(rgb,scene["regions"],self.material_model,self.material_threshold)
+        if self.structure:
+            from vision_common.structure import analyze as analyze_structure
+            intr=(camera.fx,camera.fy,camera.cx,camera.cy) if camera is not None else None
+            if min(rgb.shape[:2])>=16:
+                scene["structure"],_,_=analyze_structure(rgb,depth=depth if intr else None,intrinsics=intr)
         scene["tracks"]=self.tracker.update(scene,timestamp)
         scene["graph"]=build_graph(scene)
         scene["observation_memory"]=self.memory.update(scene,timestamp)

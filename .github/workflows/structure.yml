@@ -1,0 +1,20 @@
+name: Structure optics regression
+on:
+  push:
+    branches: ['ptsa/visao-20261215']
+    paths: ['**/structure*.py','**/test_structure.py','.github/workflows/structure.yml']
+  pull_request:
+    paths: ['**/structure*.py','**/test_structure.py','.github/workflows/structure.yml']
+jobs:
+  optics:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy opencv-python-headless Pillow
+      - run: python -m unittest discover -s tests -p test_structure.py -v

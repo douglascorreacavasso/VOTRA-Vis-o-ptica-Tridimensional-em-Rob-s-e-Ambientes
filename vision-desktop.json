@@ -13,6 +13,7 @@
     "Classificação de materiais": "vision_common.material",
     "Experiências verificadas": "vision_common.experience",
     "Cobertura 360": "vision_common.coverage",
-    "Teste 4K/8K": "vision_common.hires"
+    "Teste 4K/8K": "vision_common.hires",
+    "Reconstrução orbital 360": "vision_common.orbit"
   }
 }

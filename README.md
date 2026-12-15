@@ -1,5 +1,5 @@
 # VOTRA — Visão Óptica Tridimensional em Robôs e Ambientes
-**V0.3.0 — segmentação experimental e memória de observações.** Autor: Douglas Corrêa Cavasso.
+**V0.4.0 — varredura ampliada, diagnóstico óptico e par USB experimental.** Autor: Douglas Corrêa Cavasso.
 
 Visão computacional do ambiente físico, não da tela. Reconhecimento de objetos próximos e distantes, posição, profundidade, movimento e relações espaciais, com abstenção quando não há evidência. VOTRA é independente de OTA e OCROTA, com código dos motores preservado (ORIGEM.md).
 
@@ -52,7 +52,13 @@ A memória de sessão registra últimas caixas observadas e eventos de desaparec
 Os comandos S e --export-every continuam exportando os mesmos arquivos, agora em uma pasta temporária local que só recebe o nome final após escrita completa e criação de manifesto.json (tamanho e SHA-256 por arquivo). Falhas de gravação não publicam pacote parcial; uma interrupção abrupta do processo pode deixar uma pasta oculta .votra-incomplete-* que não é um resultado aprovado. Não há sincronização em nuvem nem exclusão de pacotes anteriores. Verifique um pacote com python -m votra.export_bundle resultados/ID. Código de saída 0 confirma integridade local dos arquivos, não exatidão de medidas, autenticidade, assinatura ou proteção contra adulteração coordenada do manifesto. O formato JSON/PLY anterior permanece; manifesto é aditivo.
 
 
-## Varredura óptica ampliada (proposta V0.4)
+## V0.4 — Varredura óptica ampliada
     python -m votra --source 0 --tiles --tile-grid 3 --threshold 0.65
 
 Grades 2/3/4: 4/9/16 recortes sobrepostos além da imagem inteira. Registra origem das detecções, evita duplicatas de caixas cortadas nas bordas internas, inclui tamanho aparente, ângulo quando há intrínsecos, exposição, contraste, nitidez heurística e tempos internos do motor. Mais recortes custam mais inferências e não recuperam detalhe inexistente. Os indicadores não são probabilidades calibradas nem FPS de ponta a ponta. No estéreo, stereo_sensitivity_m_per_half_px é a sensibilidade teórica da profundidade a 0,5 pixel de erro, não intervalo de confiança ou precisão real. A validação em câmeras físicas continua necessária.
+
+
+## V0.4 — Duas câmeras USB
+    python -m votra --source 0 --right-camera 1 --mode stereo-sbs --stereo-profile calibracao.json --static-pair
+
+Com duas USB distintas, exige calibração compatível e cena estática; captura usa grab/retrieve e rejeita pares cujo intervalo de retorno de grab excede a tolerância (30 ms padrão, ajustável via --max-pair-gap-ms). Isso NÃO mede diferença de exposição nem garante sincronização; não usar para objetos em movimento ou controle de robôs. Não reutiliza quadros e interrompe após 30 rejeições consecutivas. Velocidades são desabilitadas no modo de par USB. O perfil deve corresponder exatamente às resoluções, lentes e posição física das duas câmeras. A indicação de cena estática é declarada pelo usuário, não detectada automaticamente. Testar câmeras físicas, calibração e alcance antes de confiar nas distâncias. Para vídeo sincronizado de hardware, continua disponível o modo lado a lado original.

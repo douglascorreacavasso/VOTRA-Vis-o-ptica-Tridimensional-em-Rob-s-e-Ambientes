@@ -12,6 +12,7 @@ from .timebase import FrameClock
 from .export_bundle import export_directory
 from .calibration import StereoProfile
 from .optics import stereo_sensitivity
+from .dual_capture import DualCapture
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -54,6 +55,9 @@ def main():
     p.add_argument("--tiles",action="store_true",help="Mais detalhe, maior custo")
     p.add_argument("--tile-grid",type=int,choices=[2,3,4],default=2)
     p.add_argument("--threshold",type=float,default=.65)
+    p.add_argument("--right-camera",type=int,help="Segundo indice USB; apenas cena estatica")
+    p.add_argument("--static-pair",action="store_true",help="Confirma cena estatica; nao ha sincronismo de hardware")
+    p.add_argument("--max-pair-gap-ms",type=float,default=30.)
     p.add_argument("--fixed-camera",action="store_true")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
@@ -63,6 +67,12 @@ def main():
     a=p.parse_args()
     if a.max_frames<0 or a.export_every<0: p.error("Contagens nao podem ser negativas")
     if not np.isfinite(a.threshold) or not 0<a.threshold<=1:p.error('Limiar deve estar em (0,1]')
+    if a.right_camera is not None:
+        if a.mode!="stereo-sbs" or not a.source.isdecimal() or not a.stereo_profile or not a.static_pair:
+            p.error("Duas cameras USB exigem stereo-sbs, perfil e --static-pair")
+        if a.right_camera<0 or int(a.source)==a.right_camera or not np.isfinite(a.max_pair_gap_ms) or a.max_pair_gap_ms<=0:
+            p.error("Indices distintos e tolerancia positiva obrigatorios")
+    elif a.static_pair:p.error("--static-pair exige --right-camera")
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -82,19 +92,36 @@ def main():
             raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
         p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
-    engine=Engine(detector,mono,a.tiles,a.fixed_camera,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
+    engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
     source=int(a.source) if a.source.isdecimal() else a.source
-    cap=cv2.VideoCapture(source)
-    if not cap.isOpened():
-        cap.release();p.exit(2,"Nao foi possivel abrir a fonte de video.\n")
-    clock=FrameClock(file_source=isinstance(source,str) and Path(source).is_file(),
-                     fps=cap.get(cv2.CAP_PROP_FPS))
-    i=0
+    dual=a.right_camera is not None
+    if dual:
+        try:cap=DualCapture(source,a.right_camera,a.max_pair_gap_ms)
+        except (OSError,ValueError) as exc:p.exit(2,str(exc)+"\n")
+        fps=0.
+    else:
+        cap=cv2.VideoCapture(source)
+        if not cap.isOpened():
+            cap.release();p.exit(2,"Nao foi possivel abrir a fonte de video.\n")
+        fps=cap.get(cv2.CAP_PROP_FPS)
+    clock=FrameClock(file_source=not dual and isinstance(source,str) and Path(source).is_file(),fps=fps)
+    i=0;consecutive_rejects=0
     try:
         while True:
-            ok,frame=cap.read()
+            pair_meta=None
+            if dual:
+                status,frame,pair_meta=cap.read()
+                if status=="rejected":
+                    consecutive_rejects+=1
+                    if consecutive_rejects>=30:raise RuntimeError("30 pares consecutivos rejeitados; revise captura")
+                    if not a.headless and cv2.waitKey(1)&255 in (27,ord("q")):break
+                    continue
+                ok=status=="ok"
+                consecutive_rejects=0
+            else:
+                ok,frame=cap.read()
             if not ok:
-                if i==0: raise RuntimeError("Fonte sem quadros")
+                if i==0:raise RuntimeError("Fonte sem quadros")
                 print("Fim ou interrupcao da fonte; captura encerrada.",flush=True);break
             arrival=time.monotonic()
             tracking_time,time_source=clock.sample(i,arrival)
@@ -109,6 +136,11 @@ def main():
                     depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
             scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
             clock.annotate(scene,tracking_time,time_source,arrival)
+            if pair_meta:
+                scene["pair_capture"]=pair_meta
+                scene["velocity_time_basis"]="unavailable_static_software_pair"
+                for track in scene["tracks"]:
+                    for key in ("velocity_px_s","velocity_xyz_m_s","speed_m_s"):track[key]=None
             if a.mode=="stereo-sbs":
                 baseline=profile.baseline_m if profile else a.baseline_m
                 for region in scene["regions"]:

@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-15",
+  "round": "R3",
+  "source": "ORIGAMI Physics",
+  "execution": "Python 3 local container; NumPy 2.3.5; OpenCV 4.13.0; isolated routines transcribed from repository source previously retrieved; not application runtime",
+  "status": "assertions_passed",
+  "training": "labeled synthetic evidence; no neural weight update",
+  "limitations": "synthetic injected faults, not laboratory or physical captures",
+  "tool": "VOTRA",
+  "repository": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+  "routine": "votra/ocrota_quality.py::inspect_region",
+  "input": {
+    "roi_xyxy": [
+      25,
+      30,
+      45,
+      46
+    ],
+    "foreground": 255,
+    "reference_m": 0.8,
+    "fault_depth": "NaN after OTA screening"
+  },
+  "observed": {
+    "control_samples": 320,
+    "control_percentiles": [
+      0.800000011920929,
+      0.800000011920929,
+      0.800000011920929
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  }
+}

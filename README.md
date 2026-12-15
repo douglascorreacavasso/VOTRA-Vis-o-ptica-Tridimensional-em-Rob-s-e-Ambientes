@@ -80,3 +80,6 @@ Rodada 6: mapa local também interrompe em mudança de resolução ou intrínsec
 
 ## Rodada 7 — diagnóstico de revisita espacial
 `--revisit-check` junto a `--map-out` verifica até três quadros-chave anteriores (12 em memória, a cada 10 quadros, separação mínima 30), com ORB/PnP e consistência métrica. Informa resíduo de translação/rotação entre trajetória e pose alternativa; guarda candidatos em mapa.json. Não corrige mapa, não relocaliza após interrupção, não é fechamento de ciclo SLAM. Limite de resolução 1920x1080 para quadros-chave. Testes com retorno renderizado, deriva injetada e quadros sem textura.
+
+## Rodada 8 — relocalização candidata após perda de pose
+`--relocalization-check` exige `--revisit-check` e `--map-out`. Após interrupção da cadeia, compara quadro a cada 10 frames com referências retidas; exige duas ou mais poses métricas verificadas e concordância de todas as aceitas (0,12 m / 5 graus). Registra até 30 diagnósticos no mapa.json. Não retoma fusão, não corrige trajetória, não certifica localização. Testes reais ORB/PnP com duas imagens renderizadas, referências conflitantes e ausência de textura. Repetição visual e deriva compartilhada ainda podem gerar falso candidato.

@@ -9,6 +9,7 @@ jobs:
   media:
     runs-on: ubuntu-latest
     env:
+      VISION_PROJECT: VOTRA
       PYTHONPATH: .
     steps:
       - uses: actions/checkout@v4

@@ -43,6 +43,22 @@ def main():
     assert report["files"][0]["status"] in ("completed","partial")
     assert (mining/"000001"/"original.png").is_file()
     with zipfile.ZipFile(mining/"000001"/"aula.docx") as z:assert "word/document.xml" in z.namelist()
+    actual_asr=False
+    if os.environ.get("VISION_NATIVE_ASR_TEST")=="1":
+        # End-to-end test of the installed application with synthetic Portuguese audio.
+        import wave
+        wav=root/"fala.wav";video=root/"aula.mp4"
+        check(["espeak-ng","-v","pt-br","-s","135","-w",wav,"Esta é uma aula de matemática. Observe o gráfico. Agora vamos analisar o resultado."])
+        check(["ffmpeg","-v","error","-f","lavfi","-i","color=c=white:s=320x240:r=5","-i",wav,"-c:v","mpeg4","-c:a","aac","-shortest",video])
+        check([app,"--tool","vision_common.speech_setup","prepare","--model","base","--download-model","--consent"])
+        target_asr=evidence/"asr-installed"
+        check([app,"--tool","vision_common.media_mining",video,"--model","base","--project",PROJECT,"--out",target_asr,"--consent"])
+        f=target_asr/"000001";j=json.loads((f/"dados.json").read_text(encoding="utf-8"))
+        assert j["speech"]["status"]=="ok" and len(j["speech"]["words"])>=4
+        assert (f/"transcricao.txt").read_text(encoding="utf-8").strip()
+        from docx import Document
+        assert any(" |  FALA" in p.text for p in Document(f/"aula.docx").paragraphs)
+        actual_asr=True
     if os.name=="nt":
         uninstaller=target/"unins000.exe"
         check([uninstaller,"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART",f"/LOG={evidence/'uninstall.log'}"])
@@ -58,7 +74,7 @@ def main():
         shutil.rmtree(target)
     assert external.read_text(encoding="utf-8")=="preserve"
     (evidence/"resultado.json").write_text(json.dumps(dict(project=PROJECT,install=True,gui=True,tools=True,
-        actual_4k8k_cpu=True,actual_media_photo_docx=True,uninstall=True,external_data_preserved=True,
+        actual_4k8k_cpu=True,actual_media_photo_docx=True,actual_installed_asr=actual_asr,uninstall=True,external_data_preserved=True,
         native_profile="cpu_only_no_pretrained_models",signed=False),indent=2),encoding="utf-8")
     print("Native install / GUI / tools / 4K8K / uninstall: PASS",flush=True)
 if __name__=="__main__":main()

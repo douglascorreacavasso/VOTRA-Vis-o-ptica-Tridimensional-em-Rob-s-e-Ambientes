@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.11'
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 espeak-ng ffmpeg tesseract-ocr tesseract-ocr-por tesseract-ocr-eng
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -31,6 +31,8 @@ jobs:
         run: python build_vision_native.py
       - name: Validate installed executable on Linux
         if: runner.os == 'Linux'
+        env:
+          VISION_NATIVE_ASR_TEST: '1'
         run: xvfb-run -a python validate_vision_native.py
       - name: Validate installed executable
         if: runner.os != 'Linux'

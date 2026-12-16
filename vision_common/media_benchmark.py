@@ -55,5 +55,20 @@ def main():
     doc=Document(folder/"aula.docx");assert len(doc.inline_shapes)>=2
     assert any(" |  FALA" in p.text for p in doc.paragraphs)
     assert (folder/"transcricao.txt").read_text(encoding="utf-8").strip()
+    import os,re,unicodedata
+    expected="Esta é uma aula de matemática. Observe o gráfico. Agora vamos analisar o resultado."
+    normalize=lambda s:re.findall(r"\w+",unicodedata.normalize("NFKC",s).casefold())
+    a1,b1=normalize(expected),normalize(text)
+    prev=list(range(len(b1)+1))
+    for i,u in enumerate(a1,1):
+        curr=[i]
+        for j,v in enumerate(b1,1):curr.append(min(curr[-1]+1,prev[j]+1,prev[j-1]+(u!=v)))
+        prev=curr
+    wer=prev[-1]/len(a1)
+    quality=dict(reference=expected,recognized=text,word_error_rate=wer,synthetic_speech=True,accuracy_approved=False,project=os.environ.get("VISION_PROJECT","Vision"))
+    (root/"qualidade_asr.json").write_text(json.dumps(quality,ensure_ascii=False,indent=2),encoding="utf-8")
+    if os.environ.get("VISION_PROJECT"):
+        assert os.environ["VISION_PROJECT"] in doc.sections[0].header.paragraphs[0].text
+    print("ASR WER:",wer,flush=True)
     print(json.dumps(dict(asr_text=text,words=len(data["speech"]["words"]),events=len(data["events"]),status=report["status"]),ensure_ascii=False),flush=True)
 if __name__=="__main__":main()

@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-16",
+  "round": "R12",
+  "execution": "Python local /tmp/r12aux.py, NumPy 2.3.5 OpenCV 4.13.0; manually transcribed isolated routines from fetched source blobs, assertions actually executed",
+  "status": "synthetic_assertions_passed",
+  "training": "labeled fixtures only; no neural weights trained",
+  "scope": "planted geometric, permanent-strain series and depth faults; not real ORIGAMI renderer captures or output of whole auxiliary applications",
+  "tool": "VOTRA",
+  "repo": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+  "path": "votra/ocrota_quality.py",
+  "blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "routine": "inspect_region",
+  "input": {
+    "roi": [
+      25,
+      30,
+      55,
+      48
+    ],
+    "mask": 255,
+    "reference_m": 0.6,
+    "fault": "NaN after OTA screening"
+  },
+  "observed": {
+    "control_samples": 540,
+    "control_percentiles": [
+      0.6000000238418579,
+      0.6000000238418579,
+      0.6000000238418579
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  }
+}

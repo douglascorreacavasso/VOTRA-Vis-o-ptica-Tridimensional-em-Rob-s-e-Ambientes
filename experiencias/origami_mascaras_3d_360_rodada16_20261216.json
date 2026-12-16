@@ -1,0 +1,18 @@
+{
+  "schema": "origami-auxiliary-experience-v1",
+  "date": "2026-12-16",
+  "project": "ORIGAMI Mesa de Máscaras 3D",
+  "round": 16,
+  "run": "https://github.com/douglascorreacavasso/ORIGAMI/actions/runs/49928378107",
+  "artifact": "https://github.com/douglascorreacavasso/ORIGAMI/actions/runs/49928378107/artifacts/17059456385",
+  "originCommit": "bec84da3487b5ef9a7000b1f934a65d158b78dc6",
+  "models": 36,
+  "views": 432,
+  "emptyViews": 2,
+  "scope": "Render sintético de malhas históricas, não câmera nem homologação anatômica. Resultados confirmados nos logs do job auxiliares360.",
+  "module": "votra/ocrota_quality.py",
+  "blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "metricSamples": 1434632,
+  "metric": "Contagem de amostras e quantis de profundidade em 432 vistas, incluindo duas vazias; profundidade fornecida pelo render.",
+  "learning": "Experiência validada registrada, não calibração óptica física ou treinamento."
+}

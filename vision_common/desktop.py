@@ -257,7 +257,7 @@ def main():
         media_button=ttk.Button(buttons,text="Processar vídeos e fotos",command=media_dialog,style="Accent.TButton");media_button.pack(side=button_side,padx=4,pady=8,fill="x")
     def recover_dialog():
         if state["proc"] is not None:return
-        prior=filedialog.askdirectory(parent=root,title="Pasta do item com visual-checkpoint.json")
+        prior=filedialog.askdirectory(parent=root,title="Pasta do item com checkpoint de fala ou visual")
         if not prior:return
         source=filedialog.askopenfilename(parent=root,title="Vídeo original")
         if not source:return
@@ -265,9 +265,15 @@ def main():
         if not dest:return
         from datetime import datetime
         out=Path(dest)/("Recuperacao-"+datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
-        if not messagebox.askyesno("Recuperar transcrição","Usar o modelo medium já preparado no cache, em CPU, e preservar as evidências anteriores?"):return
+        if (Path(prior)/"visual-checkpoint.json").is_file():
+            reuse=messagebox.askyesnocancel("Recuperar aula","Reutilizar uma transcrição anterior válida? Sim: reutilizar; Não: transcrever novamente (medium/CPU em cache).")
+            if reuse is None:return
+            extra=["--reuse-speech"] if reuse else []
+        else:
+            if not messagebox.askyesno("Recuperar aula","Reiniciar a análise visual usando a transcrição anterior? Requer checkpoint válido de fala."):return
+            extra=["--reuse-speech","--rescan-visual"]
         selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.media_recovery"))
-        launch(explicit_args=[source,"--prior",prior,"--out",str(out),"--project",c["project"],"--consent"],output=out)
+        launch(explicit_args=[source,"--prior",prior,"--out",str(out),"--project",c["project"],"--consent",*extra],output=out)
     if "vision_common.media_recovery" in c["tools"].values():
         ttk.Button(buttons,text="Recuperar transcrição",command=recover_dialog).pack(side=button_side,padx=4,pady=3,fill="x")
     ttk.Button(buttons,text="Abrir resultados",command=open_output).pack(side=button_side,padx=4,pady=3,fill="x")

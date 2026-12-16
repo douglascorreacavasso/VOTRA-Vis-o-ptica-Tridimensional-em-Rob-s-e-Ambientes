@@ -70,6 +70,20 @@ class MediaTests(unittest.TestCase):
             self.assertIn("OTA",Document(recovered/"aula.docx").sections[0].header.paragraphs[0].text)
             with self.assertRaises(RuntimeError):recover(v,pf,root/"retry_failed",lambda *a:{"status":"failed"},"OTA")
             self.assertFalse((root/"retry_failed").exists())
+            # A completed speech checkpoint can rebuild the document without any ASR call.
+            from unittest.mock import Mock,patch
+            no_asr=Mock(side_effect=AssertionError("ASR must not run"))
+            r2=recover(v,recovered,root/"reuse_both",no_asr,"OTA",reuse_speech=True)
+            self.assertTrue(r2["recovery"]["speech_checkpoint_reused"]);no_asr.assert_not_called()
+            # Interrupted visual scan: restart only the visual stage, never rerun speech.
+            import shutil
+            checkpoint=root/"speech_only";checkpoint.mkdir()
+            shutil.copyfile(recovered/"speech-checkpoint.json",checkpoint/"speech-checkpoint.json")
+            with patch("vision_common.media_recovery.mine_video",side_effect=lambda source,out:__import__("vision_common.media_mining",fromlist=["mine_video"]).mine_video(source,out,.2,.6,30.,ocr_reader=reader)):
+                resumed=recover(v,checkpoint,root/"resume_visual",no_asr,"OTA",reuse_speech=True,rescan_visual=True)
+            self.assertFalse(resumed["recovery"]["visual_assets_reused"])
+            self.assertTrue(resumed["recovery"]["speech_checkpoint_reused"]);no_asr.assert_not_called()
+            self.assertTrue((root/"resume_visual"/"aula.docx").is_file())
             (pf/r["events"][0]["frame"]).write_bytes(b"tampered")
             with self.assertRaisesRegex(ValueError,"Altered visual evidence"):
                 recover(v,pf,root/"tampered",speech)

@@ -1,10 +1,10 @@
 """Small, public Brazilian Portuguese speech quality benchmark. No private media."""
-import argparse,hashlib,json,re,tempfile,time,unicodedata,urllib.request
+import argparse,hashlib,json,re,tarfile,tempfile,time,unicodedata,urllib.request
 from pathlib import Path
 from .media_mining import Speech,write_json
 SOURCE="https://huggingface.co/datasets/google/fleurs"
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
-ENDPOINT="https://datasets-server.huggingface.co/rows?dataset=google%2Ffleurs&config=pt_br&split=test&offset=0&length="
+DATA="https://huggingface.co/datasets/google/fleurs/resolve/c6cda4f4fb1a8a049858fe4b23842a422add8e91/data/pt_br/"
 
 def tokens(text):
     return re.findall(r"\w+",unicodedata.normalize("NFKC",text).casefold())
@@ -33,16 +33,26 @@ def main():
                 threshold=a.max_wer,scope="small ordered sample, not representative of all speech; no lecture-specific validation",models=[],quality_approved=False)
     write_json(root/"qualidade.json",report)
     try:
-        rows=json.loads(download(ENDPOINT+str(a.samples),4*1024*1024))["rows"]
-        if len(rows)!=a.samples:raise ValueError("Incomplete public speech sample")
+        # The datasets-server rows API returned 422. Use the pinned upstream TSV + archive.
+        meta={}
+        for line in download(DATA+"test.tsv",4*1024*1024).decode("utf-8").splitlines():
+            fields=line.split("\t")
+            if len(fields)==7:meta[fields[1]]=(fields[0],fields[2])
         with tempfile.TemporaryDirectory() as d:
-            folder=Path(d);samples=[]
-            for i,entry in enumerate(rows):
-                row=entry["row"];ref=row.get("raw_transcription") or row["transcription"]
-                if len(tokens(ref))<2:raise ValueError("Empty reference")
-                audio=row["audio"];src=audio[0]["src"];blob=download(src,16*1024*1024)
-                file=folder/f"{i}.wav";file.write_bytes(blob)
-                samples.append((entry["row_idx"],ref,file,hashlib.sha256(blob).hexdigest()))
+            folder=Path(d);samples=[];seen=set()
+            request=urllib.request.Request(DATA+"audio/test.tar.gz",headers={"User-Agent":"VisionSuite-ASR-Benchmark/1.0"})
+            with urllib.request.urlopen(request,timeout=120) as stream,tarfile.open(fileobj=stream,mode="r|gz") as archive:
+                for member in archive:
+                    name=Path(member.name).name
+                    if not member.isfile() or name not in meta or name in seen or member.size>16*1024*1024:continue
+                    idx,ref=meta[name]
+                    if len(tokens(ref))<2:continue
+                    with archive.extractfile(member) as f:blob=f.read(16*1024*1024+1)
+                    if len(blob)!=member.size:raise ValueError("Incomplete speech clip")
+                    file=folder/f"{len(samples)}.wav";file.write_bytes(blob)
+                    samples.append((idx,ref,file,hashlib.sha256(blob).hexdigest()));seen.add(name)
+                    if len(samples)>=a.samples:break
+            if len(samples)!=a.samples:raise ValueError("Incomplete public speech sample")
             for model in a.models:
                 speech=Speech(model,"pt",a.download_model,"cpu");speech.prepare()
                 result=dict(model=model,rows=[],errors=0,reference_words=0,all_nonempty=True)

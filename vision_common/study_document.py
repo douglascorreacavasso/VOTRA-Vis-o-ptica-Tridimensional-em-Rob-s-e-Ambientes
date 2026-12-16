@@ -55,7 +55,7 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx",ap
     doc.add_paragraph("Fonte: "+source.name,style="Caption")
     doc.add_paragraph("Gerado automaticamente. A fala e o OCR podem conter erros. Setas indicam mudanças de pixels, não cliques confirmados. Os tempos da fala são estimados; os das imagens vêm dos quadros do vídeo.",style="Caption")
     q=speech.get("quality")
-    if speech.get("manual_review"):doc.add_paragraph(f"Revisão manual: {speech[\'manual_review\'][\'changed_segments\']} segmentos editados; fidelidade integral não verificada.",style="Caption")
+    if speech.get("manual_review"):doc.add_paragraph(f"Revisão manual: {speech['manual_review']['changed_segments']} segmentos editados; fidelidade integral não verificada.",style="Caption")
     if q and not speech.get("manual_review"):doc.add_paragraph(f"Revisão: {q['low_probability_words']} de {q['word_count']} palavras abaixo da probabilidade 0,6 (não equivale a acurácia).",style="Caption")
     if speech.get("blocks"):
         doc.add_paragraph(f"Áudio: {len(speech['blocks'])} blocos processados; {len(speech.get('review_intervals',[]))} intervalos sinalizados. Modelo: {speech.get('model','')}.",style="Caption")

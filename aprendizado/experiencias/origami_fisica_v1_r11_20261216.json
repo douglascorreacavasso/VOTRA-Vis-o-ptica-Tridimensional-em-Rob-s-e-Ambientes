@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-16",
+  "round": "R11",
+  "execution": "Actual local Python /tmp/origami_r11_aux.py, NumPy 2.3.5 and OpenCV 4.13.0; manually transcribed isolated routines from unchanged source blobs, assertions executed",
+  "status": "synthetic_assertions_passed",
+  "training": "labeled fixture only; no neural weights trained",
+  "scope": "numerical R11 positions and drift used as seeds, synthetic boxes, time series and depth maps with planted faults; not actual renderer captures or whole applications",
+  "tool": "VOTRA",
+  "repo": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+  "path": "votra/ocrota_quality.py",
+  "blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "routine": "inspect_region",
+  "input": {
+    "roi": [
+      28,
+      24,
+      52,
+      44
+    ],
+    "mask": 255,
+    "reference_m": 0.502038,
+    "fault": "NaN after OTA screening"
+  },
+  "observed": {
+    "control_samples": 480,
+    "control_percentiles": [
+      0.5020380020141602,
+      0.5020380020141602,
+      0.5020380020141602
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  }
+}

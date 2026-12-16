@@ -26,23 +26,24 @@ def figure(doc,path,caption,max_w=15.8,max_h=8.0):
     p.add_run().add_picture(str(path),width=Cm(width))
     p=doc.add_paragraph(caption,style="Caption");p.alignment=WD_ALIGN_PARAGRAPH.CENTER
 
-def build_document(folder,source,report,project="Vision",filename="aula.docx"):
+def build_document(folder,source,report,project="Vision",filename="aula.docx",append_to=None):
     folder=Path(folder);source=Path(source);p=profile(project);accent=p["doc"]
-    doc=Document();sec=doc.sections[0];sec.page_width=Cm(21);sec.page_height=Cm(29.7)
-    sec.top_margin=Cm(2.15);sec.bottom_margin=Cm(1.9);sec.left_margin=Cm(2.0);sec.right_margin=Cm(2.0)
-    sec.header_distance=Cm(.8);sec.footer_distance=Cm(.8)
-    styles=doc.styles
-    for name in ("Normal","Title","Subtitle","Heading 1","Heading 2","Caption"):
-        s=styles[name];s.font.name="Calibri";s.font.color.rgb=RGBColor.from_string("213247")
-    normal=styles["Normal"];normal.font.size=Pt(11);normal.paragraph_format.space_after=Pt(6);normal.paragraph_format.line_spacing=1.15
-    for name,size in (("Title",27),("Heading 1",17),("Heading 2",13)):
-        s=styles[name];s.font.size=Pt(size);s.font.bold=True;s.font.color.rgb=RGBColor.from_string(accent);s.paragraph_format.space_before=Pt(10);s.paragraph_format.space_after=Pt(5)
-    cap=styles["Caption"];cap.font.size=Pt(9);cap.font.italic=True;cap.font.color.rgb=RGBColor.from_string("526477");cap.paragraph_format.space_after=Pt(9)
-    header=sec.header.paragraphs[0];r=header.add_run(project+"  |  "+p["tag"]);r.bold=True;r.font.size=Pt(10);r.font.color.rgb=RGBColor.from_string(accent)
-    footer=sec.footer.paragraphs[0];footer.alignment=WD_ALIGN_PARAGRAPH.RIGHT
-    r=footer.add_run("AULA ILUSTRADA  •  ");r.font.size=Pt(9);r.font.color.rgb=RGBColor.from_string("526477")
-    field(footer,"PAGE")
-    doc.core_properties.title=source.stem;doc.core_properties.subject="Transcrição ilustrada automática";doc.core_properties.author=project
+    doc=Document() if append_to is None else append_to;sec=doc.sections[0];sec.page_width=Cm(21);sec.page_height=Cm(29.7)
+    if append_to is None or not doc.sections[0].header.paragraphs[0].text:
+        sec.top_margin=Cm(2.15);sec.bottom_margin=Cm(1.9);sec.left_margin=Cm(2.0);sec.right_margin=Cm(2.0)
+        sec.header_distance=Cm(.8);sec.footer_distance=Cm(.8)
+        styles=doc.styles
+        for name in ("Normal","Title","Subtitle","Heading 1","Heading 2","Caption"):
+            s=styles[name];s.font.name="Calibri";s.font.color.rgb=RGBColor.from_string("213247")
+        normal=styles["Normal"];normal.font.size=Pt(11);normal.paragraph_format.space_after=Pt(6);normal.paragraph_format.line_spacing=1.15
+        for name,size in (("Title",27),("Heading 1",17),("Heading 2",13)):
+            s=styles[name];s.font.size=Pt(size);s.font.bold=True;s.font.color.rgb=RGBColor.from_string(accent);s.paragraph_format.space_before=Pt(10);s.paragraph_format.space_after=Pt(5)
+        cap=styles["Caption"];cap.font.size=Pt(9);cap.font.italic=True;cap.font.color.rgb=RGBColor.from_string("526477");cap.paragraph_format.space_after=Pt(9)
+        header=sec.header.paragraphs[0];r=header.add_run(project+"  |  "+p["tag"]);r.bold=True;r.font.size=Pt(10);r.font.color.rgb=RGBColor.from_string(accent)
+        footer=sec.footer.paragraphs[0];footer.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+        r=footer.add_run("AULA ILUSTRADA  •  ");r.font.size=Pt(9);r.font.color.rgb=RGBColor.from_string("526477")
+        field(footer,"PAGE")
+        doc.core_properties.title=source.stem;doc.core_properties.subject="Transcrição ilustrada automática";doc.core_properties.author=project
     doc.add_heading(source.stem.replace("_"," "),0)
     sub=doc.add_paragraph("TRANSCRIÇÃO ILUSTRADA  /  EVIDÊNCIAS CRONOLÓGICAS");sub.runs[0].font.color.rgb=RGBColor.from_string(accent);sub.runs[0].bold=True
     speech=report["speech"];events=report.get("events",[])
@@ -74,4 +75,5 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx"):
             if e["annotated"]:doc.add_paragraph("Original preservado: "+e["frame"],style="Caption")
             for i,region in enumerate(e["extracted_regions"],1):
                 figure(doc,folder/region["file"],f"Figura {n}.{i} — Recorte visual candidato; sem classificação semântica confirmada.",11.5,5.5)
-    doc.save(folder/filename)
+    if append_to is None:doc.save(folder/filename)
+    return doc

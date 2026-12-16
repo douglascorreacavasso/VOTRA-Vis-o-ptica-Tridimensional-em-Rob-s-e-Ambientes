@@ -19,7 +19,8 @@
     "Estruturas, curvas e iluminação": "vision_common.structure",
     "Memória estrutural e zoom": "vision_common.structure_memory",
     "Preparar motor de transcrição": "vision_common.speech_setup",
-    "Recuperar transcrição": "vision_common.media_recovery"
+    "Recuperar transcrição": "vision_common.media_recovery",
+    "Consolidar documentos de um lote": "vision_common.batch_document"
   },
   "native_tools": {
     "Grafo de poses": "votra.pose_graph",
@@ -33,7 +34,8 @@
     "Estruturas, curvas e iluminação": "vision_common.structure",
     "Memória estrutural e zoom": "vision_common.structure_memory",
     "Preparar motor de transcrição": "vision_common.speech_setup",
-    "Recuperar transcrição": "vision_common.media_recovery"
+    "Recuperar transcrição": "vision_common.media_recovery",
+    "Consolidar documentos de um lote": "vision_common.batch_document"
   },
   "native_extra": []
 }

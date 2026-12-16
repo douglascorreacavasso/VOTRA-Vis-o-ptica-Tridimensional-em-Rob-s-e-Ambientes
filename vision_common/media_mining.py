@@ -409,6 +409,14 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
         write_json(out/"manifest.json",batch)
         update("item_finished",i,source=path.name,item_status=item["status"])
     batch["status"]="completed" if all(x["status"]=="completed" for x in batch["files"]) else "completed_with_issues"
+    if len(batch["files"])>1:
+        try:
+            from .batch_document import build_batch
+            import os
+            batch["consolidated"]=build_batch(out,batch,os.environ.get("VISION_PROJECT","Vision"))
+        except Exception as exc:
+            batch["consolidated"]=dict(status="failed",error=str(exc),source_documents_preserved=True)
+            batch["status"]="completed_with_issues"
     write_json(out/"manifest.json",batch)
     update("finished",len(paths),batch_status=batch["status"])
     progress("Resultado: "+str(out),flush=True)

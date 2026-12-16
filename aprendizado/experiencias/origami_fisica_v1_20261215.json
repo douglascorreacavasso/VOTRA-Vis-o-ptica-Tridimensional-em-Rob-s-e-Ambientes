@@ -1,0 +1,49 @@
+{
+  "schema": "origami-physics-fixture-v1",
+  "date": "2026-12-15",
+  "source": "douglascorreacavasso/ORIGAMI",
+  "execution": "Execução Python local em container, NumPy 2.3.5 e OpenCV; transcrição das quatro rotinas selecionadas, sem execução dos aplicativos completos.",
+  "training": "fixture rotulada para futura ingestão; nenhum peso neural atualizado; sem homologação de aplicativo",
+  "labels": {
+    "control": "esperado válido no teste",
+    "fault": "falha plantada e detectada"
+  },
+  "status": "synthetic_test_reproduced_r2",
+  "tool": "VOTRA",
+  "source_blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "routine": "votra/ocrota_quality.py::inspect_region",
+  "input": {
+    "roi": [
+      24,
+      24,
+      40,
+      40
+    ],
+    "foreground": 255,
+    "control_depth_m": 1,
+    "fault_depth": "NaN após filtro OTA"
+  },
+  "expected": {
+    "control_samples": 256,
+    "fault_samples": 0
+  },
+  "observed": {
+    "control_samples": 256,
+    "control_p10_median_p90": [
+      1,
+      1,
+      1
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  },
+  "rule": "Sem amostras métricas válidas, não inventar distância.",
+  "verification": {
+    "date": "2026-12-15",
+    "round": "R2",
+    "method": "Execução Python local em container, NumPy 2.3.5 e OpenCV; transcrição das quatro rotinas selecionadas, sem execução dos aplicativos completos.",
+    "note": "Os resultados numéricos R1 foram publicados antes de haver evidência de execução verificável; reproduzidos nesta R2. Não contar R1 como execução independente.",
+    "status": "reproduced_on_synthetic_fixture",
+    "neural_training": false
+  }
+}

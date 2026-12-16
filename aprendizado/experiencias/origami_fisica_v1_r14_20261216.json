@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-16",
+  "round": "R14",
+  "execution": "Python local /tmp/r14aux.py, NumPy 2.3.5 OpenCV 4.13.0; isolated manually transcribed routines reused from R13, current source hashes checked; assertions executed",
+  "scope": "synthetic displacement and depth faults, synthetic regime seeded by R14 released hinge energy; not actual simulator captures",
+  "training": "labeled fixtures only; no neural weight updates",
+  "tool": "VOTRA",
+  "repo": "VOTRA-Vis-o-ptica-Tridimensional-em-Rob-s-e-Ambientes",
+  "path": "votra/ocrota_quality.py",
+  "blob": "d8625d2bb536900ae42185fde9197264cf8a1bf3",
+  "routine": "inspect_region",
+  "input": {
+    "roi": [
+      20,
+      25,
+      50,
+      45
+    ],
+    "mask": 255,
+    "reference_m": 0.5,
+    "fault": "NaN after OTA filter"
+  },
+  "observed": {
+    "control_samples": 600,
+    "control_percentiles": [
+      0.5,
+      0.5,
+      0.5
+    ],
+    "fault_samples": 0,
+    "fault_percentiles": null
+  }
+}

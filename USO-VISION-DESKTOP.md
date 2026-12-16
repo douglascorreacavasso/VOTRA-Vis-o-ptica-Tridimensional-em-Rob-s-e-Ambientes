@@ -6,3 +6,7 @@ Alternativa nativa CPU candidata: workflow Vision native CPU installer candidate
 
 ## Motor de fala Faster-Whisper
 Motor upstream https://github.com/SYSTRAN/faster-whisper, integrado como dependência. Selecione medium (padrão), large-v3 ou large-v3-turbo, CPU ou CUDA compatível. Use Preparar / verificar motor de transcrição com download autorizado, ou modelo já em cache compartilhado VisionSuite/whisper (VISION_WHISPER_CACHE configurável). CLI: python -m vision_common.speech_setup prepare --model medium --download-model --consent. Depois, offline. CLI aceita também pasta de modelo CTranslate2. Não envia áudio. Vídeo sem fala gera aula-parcial.docx e aviso, não aula.docx; saída 2. Instalador 0.3.1 inclui runtime sem pesos; CUDA não homologado. Verificar acurácia.
+
+
+## Recuperação de transcrição (0.3.2)
+Checkpoints de fala e varredura visual completa, SHA-256 da origem e dos ativos. Use Recuperar transcrição (medium/CPU em cache) ou python -m vision_common.media_recovery VIDEO --prior PASTA_DO_ITEM --out NOVA_PASTA --project VOTRA --model medium --consent. Não recaptura vídeo; conserva resultado anterior e publica DOCX novo somente com fala. Retomada no meio da varredura ainda pendente.

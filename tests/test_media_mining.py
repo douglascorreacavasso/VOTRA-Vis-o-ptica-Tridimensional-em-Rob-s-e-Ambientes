@@ -58,6 +58,22 @@ class MediaTests(unittest.TestCase):
             self.assertTrue((pf/"aula-parcial.docx").exists())
             self.assertIn("DOCUMENTO PARCIAL"," ".join(p.text for p in Document(pf/"aula-parcial.docx").paragraphs))
             self.assertIn("modelo ausente",(pf/"transcricao-indisponivel.txt").read_text())
+            from vision_common.media_recovery import recover
+            before=(pf/"aula-parcial.docx").read_bytes()
+            recovered=root/"recovered"
+            r=recover(v,pf,recovered,speech,"OTA")
+            self.assertTrue(r["recovery"]["visual_assets_reused"])
+            self.assertEqual(r["events"],json.loads((pf/"dados.json").read_text())["events"])
+            self.assertTrue((recovered/"aula.docx").is_file())
+            self.assertEqual((pf/"aula-parcial.docx").read_bytes(),before)
+            self.assertIn("Primeira", " ".join(p.text for p in Document(recovered/"aula.docx").paragraphs))
+            self.assertIn("OTA",Document(recovered/"aula.docx").sections[0].header.paragraphs[0].text)
+            with self.assertRaises(RuntimeError):recover(v,pf,root/"retry_failed",lambda *a:{"status":"failed"},"OTA")
+            self.assertFalse((root/"retry_failed").exists())
+            (pf/r["events"][0]["frame"]).write_bytes(b"tampered")
+            with self.assertRaisesRegex(ValueError,"Altered visual evidence"):
+                recover(v,pf,root/"tampered",speech)
+            self.assertFalse((root/"tampered").exists())
     def test_real_audio_extraction(self):
         import av
         from fractions import Fraction

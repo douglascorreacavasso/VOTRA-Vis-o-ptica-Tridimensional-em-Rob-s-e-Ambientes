@@ -205,11 +205,22 @@ class Speech:
                         else:all_word_times=False
                 attempts.append(dict(vad_filter=vad,segments=len(segments)))
                 if segments:break
+            # Word timestamps are optional. Fall back to entire segments if any text or timing is lost.
+            norm=lambda text:"".join(text.split())
+            if norm("".join(w["text"] for w in words))!=norm("".join(s["text"] for s in segments)):
+                all_word_times=False
+            if any(not math.isfinite(w["start_s"]) or not math.isfinite(w["end_s"]) or w["start_s"]<0 or w["end_s"]<w["start_s"] for w in words):
+                all_word_times=False
+            if any(b["end_s"]<a["end_s"] for a,b in zip(words,words[1:])):all_word_times=False
+            if any(not math.isfinite(s["start_s"]) or not math.isfinite(s["end_s"]) or s["start_s"]<0 or s["end_s"]<s["start_s"] for s in segments):
+                raise ValueError("Invalid speech segment timestamps")
             status="ok" if segments else "no_speech_detected"
             probs=[w["model_word_probability"] for w in words]
             quality=dict(word_count=len(probs),mean_word_probability=float(np.mean(probs)) if probs else None,
                          low_probability_words=sum(p<.6 for p in probs),threshold=.6,
-                         score_kind="uncalibrated_model_probability",human_review_required=True)
+                         score_kind="uncalibrated_model_probability",human_review_required=True,
+                         accuracy_verified=False,audio_duration_s=info["samples"]/16000,
+                         last_recognized_end_s=segments[-1]["end_s"] if segments else None)
             return dict(status=status,language=meta.language,language_probability=float(meta.language_probability),
                         model=self.model_name,device=self.device,audio=info,segments=segments,words=words if all_word_times else [],
                         transcription_attempts=attempts,quality=quality,alignment_granularity="word" if all_word_times else "segment")
@@ -301,10 +312,10 @@ def stamp(t):
     ms=round(t*1000);h,rem=divmod(ms,3600000);m,rem=divmod(rem,60000);s,ms=divmod(rem,1000)
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
-def documents(folder,source,report,partial=False):
+def documents(folder,source,report,partial=False,project=None):
     from .study_document import build_document
     import os
-    build_document(folder,source,report,os.environ.get("VISION_PROJECT","Vision"),filename="aula-parcial.docx" if partial else "aula.docx")
+    build_document(folder,source,report,project or os.environ.get("VISION_PROJECT","Vision"),filename="aula-parcial.docx" if partial else "aula.docx")
     note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados."
     lines=["# "+source.name,"",note,"","Estado da transcrição: "+report["speech"]["status"],""]
     for row in report["timeline"]:
@@ -377,7 +388,11 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                     except Exception as exc:audio=dict(status="failed",error=str(exc),segments=[],words=[])
                 if audio["status"]=="ok" and not any(s.get("text","").strip() for s in audio.get("segments",[])):
                     audio=dict(status="no_speech_detected",segments=[],words=[],error="No non-empty transcript")
+                write_json(folder/"speech-checkpoint.json",dict(schema="vision-speech-checkpoint-v1",source_sha256=item["sha256"],speech=audio))
                 events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader,on_event)
+                if digest(path)!=item["sha256"]:raise ValueError("Source changed during mining")
+                from .media_recovery import visual_checkpoint
+                visual_checkpoint(folder,item["sha256"],events)
             report=dict(schema="vision-media-item-v1",source=str(path),source_sha256=item["sha256"],
                         speech=audio,events=events,timeline=timeline(audio,events),
                         complete_semantic_mining_verified=False)

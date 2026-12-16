@@ -2,9 +2,9 @@ name: Media mining integration
 on:
   push:
     branches: ['ptsa/visao-20261215']
-    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
   pull_request:
-    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
 jobs:
   media:
     runs-on: ubuntu-latest
@@ -19,9 +19,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng xvfb python3-tk
       - run: python -m unittest discover -s tests -p test_media_mining.py -v
 
+      - run: python -m unittest discover -s tests -p test_speech_setup.py -v
+      - name: Prepare shared local ASR cache
+        run: python -m vision_common.speech_setup prepare --model base --download-model --consent
       - name: Actual GUI selection and media preview
         run: xvfb-run -a python launch_vision.py --smoke-media --screenshots-dir evidencias-interface
-      - name: Real Portuguese ASR and OCR
+      - name: Real Portuguese ASR and OCR from prepared cache
         run: python -m vision_common.media_benchmark --out evidencias-media
       - uses: actions/upload-artifact@v4
         if: always()

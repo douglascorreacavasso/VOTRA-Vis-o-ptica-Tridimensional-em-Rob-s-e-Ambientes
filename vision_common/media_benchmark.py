@@ -13,7 +13,7 @@ from docx import Document
 from vision_common.media_mining import Speech,run
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--out",required=True);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--out",required=True);p.add_argument("--model",default="base");a=p.parse_args()
     root=Path(a.out);root.mkdir(parents=True,exist_ok=False)
     media=root/"media";media.mkdir()
     wav=root/"fala.wav"
@@ -41,7 +41,7 @@ def main():
             for packet in aus.encode(af):c.mux(packet)
         for packet in aus.encode():c.mux(packet)
     Image.fromarray(np.full((180,260,3),160,np.uint8)).save(media/"foto.png")
-    report=run([media],root/"resultado",speech=Speech("base","pt",True,"cpu"),ocr_language="por+eng")
+    report=run([media],root/"resultado",speech=Speech(a.model,"pt",False,"cpu"),ocr_language="por+eng")
     item=next(x for x in report["files"] if x["source"].endswith("videoaula.mp4"))
     folder=root/"resultado"/item["folder"];data=json.loads((folder/"dados.json").read_text(encoding="utf-8"))
     text=" ".join(s["text"] for s in data["speech"]["segments"]).lower()
@@ -52,6 +52,8 @@ def main():
     assert any(x in text for x in ("aula","matemática","matematica","gráfico","grafico","resultado")),text
     assert any("MATEMATICA" in e["ocr"]["text"].upper() or "MATEMÁTICA" in e["ocr"]["text"].upper() for e in data["events"])
     assert any(e["annotated"] for e in data["events"])
-    assert len(Document(folder/"aula.docx").inline_shapes)>=2
+    doc=Document(folder/"aula.docx");assert len(doc.inline_shapes)>=2
+    assert any(" |  FALA" in p.text for p in doc.paragraphs)
+    assert (folder/"transcricao.txt").read_text(encoding="utf-8").strip()
     print(json.dumps(dict(asr_text=text,words=len(data["speech"]["words"]),events=len(data["events"]),status=report["status"]),ensure_ascii=False),flush=True)
 if __name__=="__main__":main()

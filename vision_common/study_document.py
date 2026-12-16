@@ -26,7 +26,7 @@ def figure(doc,path,caption,max_w=15.8,max_h=8.0):
     p.add_run().add_picture(str(path),width=Cm(width))
     p=doc.add_paragraph(caption,style="Caption");p.alignment=WD_ALIGN_PARAGRAPH.CENTER
 
-def build_document(folder,source,report,project="Vision"):
+def build_document(folder,source,report,project="Vision",filename="aula.docx"):
     folder=Path(folder);source=Path(source);p=profile(project);accent=p["doc"]
     doc=Document();sec=doc.sections[0];sec.page_width=Cm(21);sec.page_height=Cm(29.7)
     sec.top_margin=Cm(2.15);sec.bottom_margin=Cm(1.9);sec.left_margin=Cm(2.0);sec.right_margin=Cm(2.0)
@@ -55,6 +55,8 @@ def build_document(folder,source,report,project="Vision"):
     doc.add_paragraph("Gerado automaticamente. A fala e o OCR podem conter erros. Setas indicam mudanças de pixels, não cliques confirmados. Os tempos da fala são estimados; os das imagens vêm dos quadros do vídeo.",style="Caption")
     q=speech.get("quality")
     if q:doc.add_paragraph(f"Revisão: {q['low_probability_words']} de {q['word_count']} palavras abaixo da probabilidade 0,6 (não equivale a acurácia).",style="Caption")
+    if filename=="aula-parcial.docx":
+        warning=doc.add_paragraph("DOCUMENTO PARCIAL — TRANSCRIÇÃO DA FALA INDISPONÍVEL. Não utilizar como transcrição integral.");warning.runs[0].bold=True;warning.runs[0].font.color.rgb=RGBColor.from_string("B42318")
     doc.add_heading("Registro cronológico",1)
     labels={"initial_frame":"Quadro inicial","stable_visual_change":"Mudança visual estabilizada","localized_visual_change":"Alteração localizada","transient_local_change":"Alteração visual transitória","periodic_snapshot":"Captura periódica","final_frame":"Quadro final","photo":"Fotografia"}
     n=0
@@ -72,4 +74,4 @@ def build_document(folder,source,report,project="Vision"):
             if e["annotated"]:doc.add_paragraph("Original preservado: "+e["frame"],style="Caption")
             for i,region in enumerate(e["extracted_regions"],1):
                 figure(doc,folder/region["file"],f"Figura {n}.{i} — Recorte visual candidato; sem classificação semântica confirmada.",11.5,5.5)
-    doc.save(folder/"aula.docx")
+    doc.save(folder/filename)

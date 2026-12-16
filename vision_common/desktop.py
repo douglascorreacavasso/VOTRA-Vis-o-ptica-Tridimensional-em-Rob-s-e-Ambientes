@@ -217,15 +217,23 @@ def main():
             count.set(f"{len(items)} itens na seleção");thumb.configure(image="",text="Selecione um arquivo")
         ttk.Button(bar,text="Remover selecionados",command=remove).pack(side="left")
         opts=ttk.Frame(panel);opts.pack(fill="x")
-        lang=tk.StringVar(value="pt");ocr_lang=tk.StringVar(value="por+eng");model=tk.StringVar(value="small")
+        lang=tk.StringVar(value="pt");ocr_lang=tk.StringVar(value="por+eng");model=tk.StringVar(value="medium")
         ttk.Label(opts,text="Fala").pack(side="left");ttk.Combobox(opts,textvariable=lang,values=["pt","auto","en","es"],width=6,state="readonly").pack(side="left",padx=4)
         ttk.Label(opts,text="OCR").pack(side="left");ttk.Entry(opts,textvariable=ocr_lang,width=10).pack(side="left",padx=4)
-        ttk.Label(opts,text="Modelo").pack(side="left");ttk.Combobox(opts,textvariable=model,values=["tiny","base","small","medium"],width=9,state="readonly").pack(side="left",padx=4)
+        ttk.Label(opts,text="Modelo").pack(side="left");ttk.Combobox(opts,textvariable=model,values=["tiny","base","small","medium","large-v3","large-v3-turbo"],width=17,state="readonly").pack(side="left",padx=4)
         only=tk.BooleanVar(value=False);download=tk.BooleanVar(value=False)
         device=tk.StringVar(value="cpu")
         ttk.Label(opts,text="Processador").pack(side="left",padx=4);ttk.Combobox(opts,textvariable=device,values=["cpu","cuda"],width=6,state="readonly").pack(side="left")
         ttk.Checkbutton(panel,text="Somente análise visual (sem transcrição)",variable=only).pack(anchor="w")
         ttk.Checkbutton(panel,text="Autorizar baixar modelo Whisper, se necessário (não envia mídia)",variable=download).pack(anchor="w")
+        def prepare_speech():
+            if download.get() and not messagebox.askyesno("Modelo de fala","Baixar os pesos do modelo para o cache compartilhado? Nenhuma mídia será enviada.",parent=win):return
+            args=["prepare","--model",model.get(),"--device",device.get()]
+            if download.get():args.extend(["--download-model","--consent"])
+            selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.speech_setup"))
+            win.destroy();launch(explicit_args=args)
+        if "vision_common.speech_setup" in c["tools"].values():
+            ttk.Button(panel,text="Preparar / verificar motor de transcrição",command=prepare_speech).pack(anchor="w",pady=4)
         def start():
             if not items:messagebox.showwarning("Seleção","Adicione arquivos ou pastas.",parent=win);return
             dest=str(test_dest) if test_dest is not None else filedialog.askdirectory(parent=win,title="Pasta onde será criada a mineração")

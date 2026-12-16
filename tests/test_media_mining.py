@@ -50,6 +50,14 @@ class MediaTests(unittest.TestCase):
             self.assertGreaterEqual(len(doc.inline_shapes),3)
             self.assertTrue((root/"out"/"000002"/"original.png").exists())
             self.assertIsNone(extract_audio(v,root/"none.wav"))
+            def broken(*args):raise RuntimeError("modelo ausente")
+            partial=run([v],root/"partial",speech=broken,ocr_reader=reader,interval=.2,stable_s=.6)
+            self.assertEqual(partial["status"],"completed_with_issues")
+            pf=root/"partial"/"000001"
+            self.assertFalse((pf/"aula.docx").exists())
+            self.assertTrue((pf/"aula-parcial.docx").exists())
+            self.assertIn("DOCUMENTO PARCIAL"," ".join(p.text for p in Document(pf/"aula-parcial.docx").paragraphs))
+            self.assertIn("modelo ausente",(pf/"transcricao-indisponivel.txt").read_text())
     def test_real_audio_extraction(self):
         import av
         from fractions import Fraction

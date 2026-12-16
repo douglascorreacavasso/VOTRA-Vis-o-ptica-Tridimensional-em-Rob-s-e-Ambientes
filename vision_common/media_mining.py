@@ -172,22 +172,24 @@ def extract_audio(path,wav):
 class Speech:
     def __init__(self,model="small",language="pt",download=False,device="cpu"):
         self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None
+    def prepare(self):
+        if self.model is None:
+            from .speech_setup import load_model
+            self.model=load_model(self.model_name,self.device,self.download)
+        return self.model
     def __call__(self,path,folder):
         with tempfile.TemporaryDirectory() as d:
             wav=Path(d)/"audio.wav"
             info=extract_audio(path,wav)
             if info is None:return dict(status="no_audio",segments=[],words=[])
             if not info["samples"]:return dict(status="no_audio_samples",segments=[],words=[])
-            if self.model is None:
-                from faster_whisper import WhisperModel
-                self.model=WhisperModel(self.model_name,device=self.device,compute_type="int8" if self.device=="cpu" else "float16",
-                                        local_files_only=not self.download)
+            self.prepare()
             attempts=[]
             for vad in (True,False):
                 # Retry only when the first pass returned no speech despite audible signal.
                 if not vad and (segments or info["rms_pcm"]<80):break
                 segs,meta=self.model.transcribe(str(wav),language=None if self.language=="auto" else self.language,
-                        word_timestamps=True,vad_filter=vad,beam_size=5)
+                        word_timestamps=True,vad_filter=vad,beam_size=5,task="transcribe",condition_on_previous_text=False)
                 segments=[];words=[];all_word_times=True
                 for s in segs:
                     if not s.text.strip():continue
@@ -299,10 +301,10 @@ def stamp(t):
     ms=round(t*1000);h,rem=divmod(ms,3600000);m,rem=divmod(rem,60000);s,ms=divmod(rem,1000)
     return f"{h:02d}:{m:02d}:{s:02d}.{ms:03d}"
 
-def documents(folder,source,report):
+def documents(folder,source,report,partial=False):
     from .study_document import build_document
     import os
-    build_document(folder,source,report,os.environ.get("VISION_PROJECT","Vision"))
+    build_document(folder,source,report,os.environ.get("VISION_PROJECT","Vision"),filename="aula-parcial.docx" if partial else "aula.docx")
     note="Transcrição automática e evidências visuais. Setas indicam pixels alterados, não cliques ou intenção comprovados."
     lines=["# "+source.name,"",note,"","Estado da transcrição: "+report["speech"]["status"],""]
     for row in report["timeline"]:
@@ -314,6 +316,9 @@ def documents(folder,source,report):
             for region in e["extracted_regions"]:lines.extend([f"![Recorte visual candidato]({region['file']})",""])
     (folder/"aula.md").write_text("\n".join(lines),encoding="utf-8")
     speech=report["speech"]
+    if partial and not speech.get("segments"):
+        (folder/"transcricao-indisponivel.txt").write_text("Transcrição não gerada: "+speech["status"]+"\n"+speech.get("error",""),encoding="utf-8")
+        return
     (folder/"transcricao.txt").write_text("\n".join(f"[{stamp(s['start_s'])} – {stamp(s['end_s'])}] {s['text'].strip()}" for s in speech.get("segments",[]))+"\n",encoding="utf-8")
 
 def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_language="por+eng",ocr_reader=ocr,frame_reader=video_frames,progress=print):
@@ -363,7 +368,6 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                 audio=dict(status="not_applicable_photo",segments=[],words=[])
                 on_event(events[0])
             else:
-                events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader,on_event)
                 if speech is None:audio=dict(status="visual_only",segments=[],words=[])
                 else:
                     update("speech",i,source=path.name)
@@ -371,15 +375,20 @@ def run(inputs,out,*,speech=None,interval=.25,stable_s=.8,periodic_s=30.,ocr_lan
                         if isinstance(speech,Speech):speech.on_segment=on_segment
                         audio=speech(path,folder)
                     except Exception as exc:audio=dict(status="failed",error=str(exc),segments=[],words=[])
+                if audio["status"]=="ok" and not any(s.get("text","").strip() for s in audio.get("segments",[])):
+                    audio=dict(status="no_speech_detected",segments=[],words=[],error="No non-empty transcript")
+                events=mine_video(path,folder,interval,stable_s,periodic_s,ocr_language,ocr_reader,frame_reader,on_event)
             report=dict(schema="vision-media-item-v1",source=str(path),source_sha256=item["sha256"],
                         speech=audio,events=events,timeline=timeline(audio,events),
                         complete_semantic_mining_verified=False)
             if audio.get("segments"):
                 on_segment(audio["segments"][-1])
             update("document",i,source=path.name)
-            write_json(folder/"dados.json",report);documents(folder,path,report)
-            item.update(status="partial" if audio["status"] in ("failed","visual_only","no_speech_detected") or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
-                        speech_status=audio["status"],visual_events=len(events),document="aula.docx")
+            speech_missing=path.suffix.lower() in VIDEOS and audio["status"]!="ok"
+            report["speech_required_but_missing"]=speech_missing and speech is not None
+            write_json(folder/"dados.json",report);documents(folder,path,report,partial=speech_missing)
+            item.update(status="partial" if speech_missing or any(e["ocr"]["status"]!="ok" for e in events) else "completed",
+                        speech_status=audio["status"],visual_events=len(events),document="aula-parcial.docx" if speech_missing else "aula.docx")
         except Exception as exc:
             item.update(status="failed",error=str(exc))
         write_json(out/"manifest.json",batch)
@@ -394,7 +403,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("inputs",nargs="*",help="Files and/or folders (recursive)")
     p.add_argument("--input-list",help="UTF-8 JSON array of selected paths")
-    p.add_argument("--out",required=True);p.add_argument("--model",default="small")
+    p.add_argument("--out",required=True);p.add_argument("--model",default="medium")
     p.add_argument("--project",choices=["OTA","OCROTA","VOTRA","Vision"],help="Identidade do documento")
     p.add_argument("--language",default="pt");p.add_argument("--ocr-language",default="por+eng")
     p.add_argument("--interval",type=float,default=.25);p.add_argument("--stable",type=float,default=.8)

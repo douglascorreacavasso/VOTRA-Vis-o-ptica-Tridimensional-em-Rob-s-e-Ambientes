@@ -56,8 +56,13 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx",ap
     doc.add_paragraph("Gerado automaticamente. A fala e o OCR podem conter erros. Setas indicam mudanças de pixels, não cliques confirmados. Os tempos da fala são estimados; os das imagens vêm dos quadros do vídeo.",style="Caption")
     q=speech.get("quality")
     if q:doc.add_paragraph(f"Revisão: {q['low_probability_words']} de {q['word_count']} palavras abaixo da probabilidade 0,6 (não equivale a acurácia).",style="Caption")
+    if speech.get("blocks"):
+        doc.add_paragraph(f"Áudio: {len(speech['blocks'])} blocos processados; {len(speech.get('review_intervals',[]))} intervalos sinalizados. Modelo: {speech.get('model','')}.",style="Caption")
+        for interval in speech.get("review_intervals",[]):
+            p=doc.add_paragraph(f"Revisar áudio {stamp(interval['start_s'])} – {stamp(interval['end_s'])}: "+", ".join(interval["flags"]),style="Caption")
+            p.runs[0].font.color.rgb=RGBColor.from_string("B42318")
     if filename=="aula-parcial.docx":
-        warning=doc.add_paragraph("DOCUMENTO PARCIAL — TRANSCRIÇÃO DA FALA INDISPONÍVEL. Não utilizar como transcrição integral.");warning.runs[0].bold=True;warning.runs[0].font.color.rgb=RGBColor.from_string("B42318")
+        warning=doc.add_paragraph("DOCUMENTO PARCIAL — TRANSCRIÇÃO AUSENTE OU COM TRECHOS PENDENTES. Não utilizar como transcrição integral.");warning.runs[0].bold=True;warning.runs[0].font.color.rgb=RGBColor.from_string("B42318")
     doc.add_heading("Registro cronológico",1)
     labels={"initial_frame":"Quadro inicial","stable_visual_change":"Mudança visual estabilizada","localized_visual_change":"Alteração localizada","transient_local_change":"Alteração visual transitória","periodic_snapshot":"Captura periódica","final_frame":"Quadro final","photo":"Fotografia"}
     n=0

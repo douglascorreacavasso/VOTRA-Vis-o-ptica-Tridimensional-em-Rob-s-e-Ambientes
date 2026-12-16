@@ -170,8 +170,8 @@ def extract_audio(path,wav):
                     rms_pcm=math.sqrt(energy/max(1,pos)),peak_pcm=peak)
 
 class Speech:
-    def __init__(self,model="small",language="pt",download=False,device="cpu"):
-        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None
+    def __init__(self,model="medium",language="pt",download=False,device="cpu",block_seconds=30):
+        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None;self.block_seconds=block_seconds
     def prepare(self):
         if self.model is None:
             from .speech_setup import load_model
@@ -184,6 +184,9 @@ class Speech:
             if info is None:return dict(status="no_audio",segments=[],words=[])
             if not info["samples"]:return dict(status="no_audio_samples",segments=[],words=[])
             self.prepare()
+            if self.block_seconds and info["samples"]>self.block_seconds*16000:
+                from .speech_chunks import transcribe_blocks
+                return transcribe_blocks(wav,folder,self.model,info,model=self.model_name,device=self.device,language=self.language,seconds=self.block_seconds,callback=self.on_segment)
             attempts=[]
             for vad in (True,False):
                 # Retry only when the first pass returned no speech despite audible signal.
@@ -431,6 +434,7 @@ def main():
     p.add_argument("--language",default="pt");p.add_argument("--ocr-language",default="por+eng")
     p.add_argument("--interval",type=float,default=.25);p.add_argument("--stable",type=float,default=.8)
     p.add_argument("--periodic",type=float,default=30.);p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
+    p.add_argument("--block-seconds",type=int,choices=[0,15,30,60,120],default=30,help="0: single pass; otherwise resume long audio by blocks")
     p.add_argument("--visual-only",action="store_true");p.add_argument("--download-model",action="store_true");p.add_argument("--consent",action="store_true")
     a=p.parse_args()
     if not a.consent:p.error("Authorize local processing of selected media")
@@ -443,7 +447,7 @@ def main():
     if a.project:
         import os
         os.environ["VISION_PROJECT"]=a.project
-    r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device),
+    r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device,block_seconds=a.block_seconds),
           interval=a.interval,stable_s=a.stable,periodic_s=a.periodic,ocr_language=a.ocr_language)
     if r["status"]!="completed":raise SystemExit(2)
 if __name__=="__main__":main()

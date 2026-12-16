@@ -16,3 +16,7 @@ Atualização: --reuse-speech reutiliza checkpoint de fala com hash da mídia e 
 
 ## Caderno consolidado
 Lotes com mais de um arquivo geram caderno.docx ou caderno-parcial.docx, com índice por origem/status e capítulos cronológicos. Limite 500 itens, 2000 eventos e 200 MiB de figuras. Falha preserva documentos individuais. Ferramenta Consolidar documentos de um lote aceita pasta com manifest.json.
+
+
+## Transcrição longa por blocos (0.3.3)
+Acima de 30 s: blocos de 30 s, contexto nas bordas de 1,5 s, checkpoints atômicos vinculados ao áudio e opções, tentativa sem VAD quando suspeita e relatório de revisão. Retomar áudio por blocos: python -m vision_common.speech_chunks VIDEO --out PASTA_DO_ITEM --model medium --consent. Depois Recuperar transcrição com --reuse-speech. Lacunas audíveis geram documento parcial. --block-seconds 0 desativa blocos. Seleção heurística, não garante fidelidade.

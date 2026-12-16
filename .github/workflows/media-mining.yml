@@ -2,9 +2,9 @@ name: Media mining integration
 on:
   push:
     branches: ['ptsa/visao-20261215']
-    paths: ['**/media_mining.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/speech_chunks.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
   pull_request:
-    paths: ['**/media_mining.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/speech_chunks.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
 jobs:
   media:
     runs-on: ubuntu-latest
@@ -21,6 +21,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_media_mining.py -v
 
       - run: python -m unittest discover -s tests -p test_speech_setup.py -v
+      - run: python -m unittest discover -s tests -p test_speech_chunks.py -v
       - name: Prepare shared local ASR cache
         run: python -m vision_common.speech_setup prepare --model base --download-model --consent
       - name: Actual GUI selection and media preview

@@ -52,7 +52,7 @@ def visual_facts(bgr):
                 laplacian_variance=float(cv2.Laplacian(gray,cv2.CV_64F).var()),
                 metric_scope="visual_statistics_not_semantic_confidence")
 
-def ocr(bgr,language="por+eng"):
+def _ocr_once(bgr,language="por+eng"):
     if not shutil.which("tesseract"):
         return dict(status="unavailable",reason="Tesseract not installed",words=[],text="")
     ok,buf=cv2.imencode(".png",bgr)
@@ -75,6 +75,24 @@ def ocr(bgr,language="por+eng"):
         return dict(status="ok",words=words,text=" ".join(w["text"] for w in words))
     except subprocess.TimeoutExpired:
         return dict(status="failed",reason="OCR timeout",words=[],text="")
+
+def ocr(bgr,language="por+eng"):
+    """Try contrast normalization on dark/low-contrast screens, keeping original coordinates."""
+    original=_ocr_once(bgr,language)
+    if original["status"]!="ok":return original
+    gray=cv2.cvtColor(bgr,cv2.COLOR_BGR2GRAY)
+    if float(np.median(gray))>=100 and float(gray.std())>=35:return original
+    adjusted=cv2.createCLAHE(clipLimit=2.0,tileGridSize=(8,8)).apply(gray)
+    if float(np.median(adjusted))<100:adjusted=255-adjusted
+    other=_ocr_once(cv2.cvtColor(adjusted,cv2.COLOR_GRAY2BGR),language)
+    def score(r):
+        return sum(len(w["text"])*max(0.,w["ocr_confidence_0_100"]-40) for w in r["words"])
+    use=other["status"]=="ok" and score(other)>1.15*score(original)
+    selected=dict(other if use else original)
+    selected["preprocessing"]="clahe_dark_invert" if use else "original"
+    selected["alternatives"]=[dict(method="original",status=original["status"],text=original["text"],score=score(original)),dict(method="contrast_candidate",status=other["status"],text=other["text"],score=score(other))]
+    selected["selection_verified"]=False
+    return selected
 
 def diagram_candidates(bgr):
     """Propose large bordered visual regions, not verified infographics."""
@@ -332,6 +350,8 @@ def documents(folder,source,report,partial=False,project=None):
             for region in e["extracted_regions"]:lines.extend([f"![Recorte visual candidato]({region['file']})",""])
     (folder/"aula.md").write_text("\n".join(lines),encoding="utf-8")
     speech=report["speech"]
+    from .subtitles import export
+    export(folder,speech)
     if partial and not speech.get("segments"):
         (folder/"transcricao-indisponivel.txt").write_text("Transcrição não gerada: "+speech["status"]+"\n"+speech.get("error",""),encoding="utf-8")
         return

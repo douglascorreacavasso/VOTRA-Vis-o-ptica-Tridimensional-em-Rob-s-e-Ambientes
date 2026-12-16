@@ -21,7 +21,8 @@
     "Preparar motor de transcrição": "vision_common.speech_setup",
     "Recuperar transcrição": "vision_common.media_recovery",
     "Consolidar documentos de um lote": "vision_common.batch_document",
-    "Retomar áudio por blocos": "vision_common.speech_chunks"
+    "Retomar áudio por blocos": "vision_common.speech_chunks",
+    "Revisar transcrição (JSON)": "vision_common.transcript_review"
   },
   "native_tools": {
     "Grafo de poses": "votra.pose_graph",
@@ -37,7 +38,8 @@
     "Preparar motor de transcrição": "vision_common.speech_setup",
     "Recuperar transcrição": "vision_common.media_recovery",
     "Consolidar documentos de um lote": "vision_common.batch_document",
-    "Retomar áudio por blocos": "vision_common.speech_chunks"
+    "Retomar áudio por blocos": "vision_common.speech_chunks",
+    "Revisar transcrição (JSON)": "vision_common.transcript_review"
   },
   "native_extra": []
 }

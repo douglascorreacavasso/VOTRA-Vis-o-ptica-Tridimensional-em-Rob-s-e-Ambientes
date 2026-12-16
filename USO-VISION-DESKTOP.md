@@ -20,3 +20,7 @@ Lotes com mais de um arquivo geram caderno.docx ou caderno-parcial.docx, com ín
 
 ## Transcrição longa por blocos (0.3.3)
 Acima de 30 s: blocos de 30 s, contexto nas bordas de 1,5 s, checkpoints atômicos vinculados ao áudio e opções, tentativa sem VAD quando suspeita e relatório de revisão. Retomar áudio por blocos: python -m vision_common.speech_chunks VIDEO --out PASTA_DO_ITEM --model medium --consent. Depois Recuperar transcrição com --reuse-speech. Lacunas audíveis geram documento parcial. --block-seconds 0 desativa blocos. Seleção heurística, não garante fidelidade.
+
+
+## Revisão e legendas (0.3.4)
+Exportação SRT/VTT por segmentos, sufixo -parcial quando incompleto. Ferramenta Revisar transcrição (JSON): python -m vision_common.transcript_review template --prior ITEM --out revisao.json; edite corrected_text; python -m vision_common.transcript_review apply VIDEO --prior ITEM --edits revisao.json --out NOVA_PASTA --project VOTRA --consent. Preserva originais, intervalos e lacunas; descarta tempos por palavra após edição. OCR escuro tenta CLAHE/inversão sem mudar coordenadas, seleção heurística auditável.

@@ -1,7 +1,7 @@
 """Small, public Brazilian Portuguese speech quality benchmark. No private media."""
-import argparse,hashlib,json,re,tarfile,tempfile,time,unicodedata,urllib.request
+import argparse,hashlib,json,re,tarfile,tempfile,time,unicodedata,urllib.request,wave
 from pathlib import Path
-from .media_mining import Speech,write_json
+from .media_mining import Speech,write_json,extract_audio
 SOURCE="https://huggingface.co/datasets/google/fleurs"
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
 DATA="https://huggingface.co/datasets/google/fleurs/resolve/main/data/pt_br/"
@@ -57,6 +57,14 @@ def main():
                     samples.append((idx,ref,file,hashlib.sha256(blob).hexdigest()));seen.add(name)
                     if len(samples)>=a.samples:break
             if len(samples)!=a.samples:raise ValueError("Incomplete public speech sample")
+            # Join the actual recorded voices, with known pauses and an exact reference.
+            long_audio=folder/"long-pt.wav";long_ref=" ".join(ref for _,ref,_,_ in samples)
+            with wave.open(str(long_audio),"wb") as dst:
+                dst.setparams((1,2,16000,0,"NONE","not compressed"))
+                for i,(_,ref,file,_) in enumerate(samples):
+                    decoded=folder/f"decoded-{i}.wav";extract_audio(file,decoded)
+                    with wave.open(str(decoded),"rb") as src:dst.writeframes(src.readframes(src.getnframes()))
+                    dst.writeframes(b"\0\0"*8000)
             for model in a.models:
                 speech=Speech(model,"pt",a.download_model,"cpu");speech.prepare()
                 result=dict(model=model,rows=[],errors=0,reference_words=0,all_nonempty=True)
@@ -73,8 +81,25 @@ def main():
                 report["models"].append(result);write_json(root/"qualidade.json",report)
                 print(json.dumps({k:v for k,v in result.items() if k!="rows"},ensure_ascii=False),flush=True)
                 del speech
+            best=min(report["models"],key=lambda x:x["wer"])["model"]
+            long_folder=folder/"long-checkpoint";long_folder.mkdir()
+            speech=Speech(best,"pt",False,"cpu",block_seconds=30)
+            r=speech(long_audio,long_folder)
+            hyp=" ".join(s["text"].strip() for s in r.get("segments",[]))
+            e,n=errors(long_ref,hyp)
+            assert len(r.get("blocks",[]))>=2,"Long benchmark did not cross a block boundary"
+            # Reopen completed checkpoints without any additional neural inference.
+            from unittest.mock import patch
+            with patch.object(type(speech.model),"transcribe",side_effect=AssertionError("Resume unexpectedly inferred audio")):
+                resumed=speech(long_audio,long_folder)
+            assert r==resumed,"Resume changed recognized output"
+            report["long_audio"]=dict(model=best,reference=long_ref,recognized=hyp,wer=e/n,
+                blocks=len(r["blocks"]),review_intervals=r["review_intervals"],status=r["status"],
+                resume_identical=True,audio_duration_s=r["audio"]["samples"]/16000,
+                provisional_threshold_met=r["status"]=="ok" and e/n<=a.max_wer)
+            print("LONG ASR:",json.dumps({k:v for k,v in report["long_audio"].items() if k not in ("reference","recognized")},ensure_ascii=False),flush=True)
             report["best_model"]=min(report["models"],key=lambda x:x["wer"])["model"]
-            report["quality_approved"]=any(x["provisional_threshold_met"] for x in report["models"])
+            report["quality_approved"]=any(x["provisional_threshold_met"] for x in report["models"]) and report["long_audio"]["provisional_threshold_met"]
             report["quality_scope"]="only this small public sample, no claim of accuracy for real videoaulas"
     except Exception as exc:
         report["error"]=str(exc);write_json(root/"qualidade.json",report);raise

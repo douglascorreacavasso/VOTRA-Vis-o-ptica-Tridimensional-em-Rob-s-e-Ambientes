@@ -23,11 +23,11 @@ jobs:
       - run: python -m unittest discover -s tests -p test_speech_setup.py -v
       - run: python -m unittest discover -s tests -p test_speech_chunks.py -v
       - name: Prepare shared local ASR cache
-        run: python -m vision_common.speech_setup prepare --model base --download-model --consent
+        run: python -m vision_common.speech_setup prepare --model medium --download-model --consent
       - name: Actual GUI selection and media preview
         run: xvfb-run -a python launch_vision.py --smoke-media --screenshots-dir evidencias-interface
       - name: Real Portuguese ASR and OCR from prepared cache
-        run: python -m vision_common.media_benchmark --out evidencias-media
+        run: python -m vision_common.media_benchmark --out evidencias-media --model medium
       - uses: actions/upload-artifact@v4
         if: always()
         with:

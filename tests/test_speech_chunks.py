@@ -25,6 +25,8 @@ class BlockTests(unittest.TestCase):
             (root/"speech-blocks"/"block-000001.json").unlink()
             r3=transcribe_blocks(wav,root,engine,info,model="fake",device="cpu")
             self.assertEqual(r,r3);self.assertEqual(engine.transcribe.call_count,1)
+            p=root/"speech-blocks"/"block-000001.json";envelope=json.loads(p.read_text());envelope["block"]["rms_pcm"]=0;p.write_text(json.dumps(envelope))
+            with self.assertRaisesRegex(ValueError,"checksum mismatch"):transcribe_blocks(wav,root,engine,info,model="fake",device="cpu")
     def test_missing_speech_flag(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);wav=root/"audio.wav";n=35*16000

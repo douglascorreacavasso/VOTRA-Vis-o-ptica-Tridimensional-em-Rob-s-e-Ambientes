@@ -174,8 +174,10 @@ class Speech:
         self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None;self.block_seconds=block_seconds
     def prepare(self):
         if self.model is None:
-            from .speech_setup import load_model
-            self.model=load_model(self.model_name,self.device,self.download)
+            from .speech_setup import load_model,model_path
+            path=model_path(self.model_name,self.download)
+            self.model_fingerprint=digest(path/"model.bin")
+            self.model=load_model(str(path),self.device,False)
         return self.model
     def __call__(self,path,folder):
         with tempfile.TemporaryDirectory() as d:
@@ -186,7 +188,7 @@ class Speech:
             self.prepare()
             if self.block_seconds and info["samples"]>self.block_seconds*16000:
                 from .speech_chunks import transcribe_blocks
-                return transcribe_blocks(wav,folder,self.model,info,model=self.model_name,device=self.device,language=self.language,seconds=self.block_seconds,callback=self.on_segment)
+                return transcribe_blocks(wav,folder,self.model,info,model=self.model_name,device=self.device,language=self.language,seconds=self.block_seconds,callback=self.on_segment,model_fingerprint=self.model_fingerprint)
             attempts=[]
             for vad in (True,False):
                 # Retry only when the first pass returned no speech despite audible signal.

@@ -48,15 +48,16 @@ def infer(engine,samples,left,right,offset,language,vad,beam):
     return dict(segments=rows,words=[] if fallback else words,language=meta.language,
                 language_probability=float(meta.language_probability),segment_fallback=fallback,vad_filter=vad,beam_size=beam)
 
-def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",seconds=30,callback=None):
+def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",seconds=30,callback=None,model_fingerprint=None):
     from .media_mining import digest,write_json
     if not 10<=seconds<=120:raise ValueError("Block length must be 10–120 seconds")
     folder=Path(folder);root=folder/"speech-blocks";root.mkdir(exist_ok=True)
     if root.is_symlink():raise ValueError("Unsafe checkpoint directory")
     identity=dict(schema="vision-speech-blocks-v1",audio_sha256=digest(wav),model=str(model),device=device,
-                  language=language,seconds=seconds,overlap_s=1.5,samples=info["samples"])
+                  language=language,seconds=seconds,overlap_s=1.5,samples=info["samples"],model_fingerprint=model_fingerprint)
     manifest=root/"manifest.json"
     if manifest.exists():
+        if manifest.is_symlink() or manifest.stat().st_size>65536:raise ValueError("Unsafe checkpoint manifest")
         if json.loads(manifest.read_text(encoding="utf-8"))!=identity:raise ValueError("Speech checkpoint configuration or audio mismatch")
     else:write_json(manifest,identity)
     blocks=[];segments=[];words=[];review=[];all_words=True
@@ -68,7 +69,9 @@ def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",second
             end=min(n,start+seconds*RATE);lo=max(0,start-int(1.5*RATE));hi=min(n,end+int(1.5*RATE))
             file=root/f"block-{i:06d}.json";bounds=[start,end]
             if file.exists():
-                block=json.loads(file.read_text(encoding="utf-8"))
+                if file.is_symlink() or file.stat().st_size>16*1024*1024:raise ValueError("Unsafe block checkpoint")
+                envelope=json.loads(file.read_text(encoding="utf-8"));block=envelope["block"]
+                if hashlib.sha256(json.dumps(block,sort_keys=True,ensure_ascii=False).encode()).hexdigest()!=envelope["sha256"]:raise ValueError("Block checksum mismatch")
                 if block["bounds_samples"]!=bounds:raise ValueError("Block bounds mismatch")
             else:
                 f.setpos(lo);pcm=np.frombuffer(f.readframes(hi-lo),dtype="<i2").astype(np.float32)
@@ -79,10 +82,10 @@ def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",second
                     second=infer(*args,False,5);b=assess(second["segments"],rms);attempts.append(dict(second,assessment=b))
                 # Heuristic, not a verified correction. Retain both hypotheses for review.
                 def rank(x):
-                    q=x["assessment"];return (len(q["flags"]),q["repetition"],-(q["mean_logprob"] if q["mean_logprob"] is not None else -100))
+                    q=x["assessment"];return (rms>=80 and not q["words"],len(q["flags"]),q["repetition"],-(q["mean_logprob"] if q["mean_logprob"] is not None else -100))
                 best=min(range(len(attempts)),key=lambda k:rank(attempts[k]))
                 block=dict(bounds_samples=bounds,rms_pcm=rms,attempts=attempts,selected=best)
-                write_json(file,block)
+                write_json(file,dict(block=block,sha256=hashlib.sha256(json.dumps(block,sort_keys=True,ensure_ascii=False).encode()).hexdigest()))
             pick=block["attempts"][block["selected"]];q=pick["assessment"]
             if q["flags"]:review.append(dict(start_s=start/RATE,end_s=end/RATE,flags=q["flags"]))
             segments.extend(pick["segments"]);words.extend(pick["words"]);all_words &= not pick["segment_fallback"]

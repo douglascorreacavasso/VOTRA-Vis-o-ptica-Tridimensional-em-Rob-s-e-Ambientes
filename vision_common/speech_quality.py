@@ -4,7 +4,7 @@ from pathlib import Path
 from .media_mining import Speech,write_json
 SOURCE="https://huggingface.co/datasets/google/fleurs"
 LICENSE="https://creativecommons.org/licenses/by/4.0/"
-DATA="https://huggingface.co/datasets/google/fleurs/resolve/c6cda4f4fb1a8a049858fe4b23842a422add8e91/data/pt_br/"
+DATA="https://huggingface.co/datasets/google/fleurs/resolve/main/data/pt_br/"
 
 def tokens(text):
     return re.findall(r"\w+",unicodedata.normalize("NFKC",text).casefold())
@@ -26,22 +26,26 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out",required=True);p.add_argument("--models",nargs="+",default=["base","medium"])
     p.add_argument("--samples",type=int,default=8);p.add_argument("--max-wer",type=float,default=.25)
-    p.add_argument("--download-model",action="store_true");a=p.parse_args()
+    p.add_argument("--dataset-dir",help="Local FLEURS pt_br directory containing test.tsv and audio/test.tar.gz");p.add_argument("--download-model",action="store_true");a=p.parse_args()
     if not 2<=a.samples<=32 or not 0<a.max_wer<=1:p.error("Invalid benchmark settings")
     root=Path(a.out);root.mkdir(parents=True,exist_ok=False)
     report=dict(dataset=SOURCE,credit="Google Research and FLEURS contributors",license=LICENSE,config="pt_br",split="test",sample_count=a.samples,
                 threshold=a.max_wer,scope="small ordered sample, not representative of all speech; no lecture-specific validation",models=[],quality_approved=False)
     write_json(root/"qualidade.json",report)
     try:
-        # The datasets-server rows API returned 422. Use the pinned upstream TSV + archive.
-        meta={}
-        for line in download(DATA+"test.tsv",4*1024*1024).decode("utf-8").splitlines():
+        # Use upstream current data or an explicitly selected local copy; record content hashes.
+        meta={};local=Path(a.dataset_dir) if a.dataset_dir else None
+        metadata=(local/"test.tsv").read_bytes() if local else download(DATA+"test.tsv",4*1024*1024)
+        if len(metadata)>4*1024*1024:raise ValueError("Metadata budget exceeded")
+        report["metadata_sha256"]=hashlib.sha256(metadata).hexdigest()
+        report["dataset_source"]="local" if local else DATA
+        for line in metadata.decode("utf-8").splitlines():
             fields=line.split("\t")
             if len(fields)==7:meta[fields[1]]=(fields[0],fields[2])
         with tempfile.TemporaryDirectory() as d:
             folder=Path(d);samples=[];seen=set()
             request=urllib.request.Request(DATA+"audio/test.tar.gz",headers={"User-Agent":"VisionSuite-ASR-Benchmark/1.0"})
-            with urllib.request.urlopen(request,timeout=120) as stream,tarfile.open(fileobj=stream,mode="r|gz") as archive:
+            with ((local/"audio"/"test.tar.gz").open("rb") if local else urllib.request.urlopen(request,timeout=120)) as stream,tarfile.open(fileobj=stream,mode="r|gz") as archive:
                 for member in archive:
                     name=Path(member.name).name
                     if not member.isfile() or name not in meta or name in seen or member.size>16*1024*1024:continue

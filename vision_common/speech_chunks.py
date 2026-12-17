@@ -16,9 +16,9 @@ def assess(rows,rms):
     if confidence is not None and confidence<-.9:flags.append("low_model_confidence")
     return dict(flags=flags,words=len(words),repetition=repeat,mean_logprob=confidence)
 
-def infer(engine,samples,left,right,offset,language,vad,beam):
+def infer(engine,samples,left,right,offset,language,vad,beam,hotwords=None):
     segs,meta=engine.transcribe(samples,language=language,word_timestamps=True,vad_filter=vad,beam_size=beam,
-                               task="transcribe",condition_on_previous_text=False)
+                               task="transcribe",condition_on_previous_text=False,**({"hotwords":hotwords} if hotwords else {}))
     rows=[];words=[];fallback=False
     for s in segs:
         a,b=float(s.start),float(s.end)
@@ -48,13 +48,15 @@ def infer(engine,samples,left,right,offset,language,vad,beam):
     return dict(segments=rows,words=[] if fallback else words,language=meta.language,
                 language_probability=float(meta.language_probability),segment_fallback=fallback,vad_filter=vad,beam_size=beam)
 
-def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",seconds=30,callback=None,model_fingerprint=None):
-    from .media_mining import digest,write_json
+def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",seconds=30,callback=None,model_fingerprint=None,hotwords=None):
+    from .media_mining import digest,write_json,validate_hotwords
     if not 10<=seconds<=120:raise ValueError("Block length must be 10–120 seconds")
     folder=Path(folder);root=folder/"speech-blocks";root.mkdir(exist_ok=True)
     if root.is_symlink():raise ValueError("Unsafe checkpoint directory")
     identity=dict(schema="vision-speech-blocks-v1",audio_sha256=digest(wav),model=str(model),device=device,
                   language=language,seconds=seconds,overlap_s=1.5,samples=info["samples"],model_fingerprint=model_fingerprint)
+    hotwords=validate_hotwords(hotwords)
+    if hotwords:identity["hotwords"]=hotwords
     manifest=root/"manifest.json"
     if manifest.exists():
         if manifest.is_symlink() or manifest.stat().st_size>65536:raise ValueError("Unsafe checkpoint manifest")
@@ -77,9 +79,9 @@ def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",second
                 f.setpos(lo);pcm=np.frombuffer(f.readframes(hi-lo),dtype="<i2").astype(np.float32)
                 core=pcm[start-lo:end-lo];rms=float(np.sqrt(np.mean(core**2)))
                 args=(engine,pcm/32768.,(start-lo)/RATE,(end-lo)/RATE,lo/RATE,None if language=="auto" else language)
-                first=infer(*args,True,5);a=assess(first["segments"],rms);attempts=[dict(first,assessment=a)]
+                first=infer(*args,True,5,hotwords);a=assess(first["segments"],rms);attempts=[dict(first,assessment=a)]
                 if a["flags"]:
-                    second=infer(*args,False,5);b=assess(second["segments"],rms);attempts.append(dict(second,assessment=b))
+                    second=infer(*args,False,5,hotwords);b=assess(second["segments"],rms);attempts.append(dict(second,assessment=b))
                 # Heuristic, not a verified correction. Retain both hypotheses for review.
                 def rank(x):
                     q=x["assessment"];return (rms>=80 and not q["words"],len(q["flags"]),q["repetition"],-(q["mean_logprob"] if q["mean_logprob"] is not None else -100))
@@ -97,7 +99,7 @@ def transcribe_blocks(wav,folder,engine,info,*,model,device,language="pt",second
     all_words &= norm("".join(w["text"] for w in words))==norm("".join(s["text"] for s in segments))
     all_words &= all(a["end_s"]<=b["end_s"] for a,b in zip(words,words[1:]))
     status="no_speech_detected" if not segments else "review_required" if any("audible_block_without_text" in x["flags"] for x in review) else "ok"
-    return dict(status=status,language=language,model=str(model),device=device,audio=info,segments=segments,words=words if all_words else [],
+    return dict(status=status,language=language,model=str(model),device=device,hotwords=hotwords,audio=info,segments=segments,words=words if all_words else [],
                 alignment_granularity="word" if all_words else "segment",blocks=blocks,review_intervals=review,
                 quality=dict(word_count=len(probs),low_probability_words=sum(p<.6 for p in probs),
                              mean_word_probability=float(np.mean(probs)) if probs else None,threshold=.6,
@@ -108,11 +110,12 @@ def main():
     from .media_mining import Speech,digest,write_json
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("source");p.add_argument("--out",required=True)
     p.add_argument("--model",default="medium");p.add_argument("--language",default="pt");p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
+    p.add_argument("--hotwords",help="Vocabulário opcional para ASR; até 200 caracteres")
     p.add_argument("--block-seconds",type=int,default=30);p.add_argument("--download-model",action="store_true");p.add_argument("--consent",action="store_true")
     a=p.parse_args()
     if not a.consent:p.error("Authorize local processing")
     folder=Path(a.out);folder.mkdir(parents=True,exist_ok=True)
-    sha=digest(a.source);s=Speech(a.model,a.language,a.download_model,a.device,block_seconds=a.block_seconds)
+    sha=digest(a.source);s=Speech(a.model,a.language,a.download_model,a.device,block_seconds=a.block_seconds,hotwords=a.hotwords)
     r=s(Path(a.source),folder)
     if digest(a.source)!=sha:raise ValueError("Source changed")
     write_json(folder/"speech-checkpoint.json",dict(schema="vision-speech-checkpoint-v1",source_sha256=sha,speech=r))

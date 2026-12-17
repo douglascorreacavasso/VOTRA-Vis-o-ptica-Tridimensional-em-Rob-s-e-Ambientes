@@ -187,9 +187,14 @@ def extract_audio(path,wav):
         return dict(samples=pos,sample_rate=16000,inserted_silence_samples=gaps,timeline="container_presentation_time",
                     rms_pcm=math.sqrt(energy/max(1,pos)),peak_pcm=peak)
 
+def validate_hotwords(value):
+    if value is None:return None
+    if not isinstance(value,str) or len(value)>200 or not value.isprintable():raise ValueError("Hotwords: até 200 caracteres imprimíveis")
+    return value.strip() or None
+
 class Speech:
-    def __init__(self,model="medium",language="pt",download=False,device="cpu",block_seconds=30):
-        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None;self.block_seconds=block_seconds
+    def __init__(self,model="medium",language="pt",download=False,device="cpu",block_seconds=30,hotwords=None):
+        self.model_name=model;self.language=language;self.download=download;self.device=device;self.model=None;self.on_segment=None;self.block_seconds=block_seconds;self.hotwords=validate_hotwords(hotwords)
     def prepare(self):
         if self.model is None:
             from .speech_setup import load_model,model_path
@@ -206,13 +211,13 @@ class Speech:
             self.prepare()
             if self.block_seconds and info["samples"]>self.block_seconds*16000:
                 from .speech_chunks import transcribe_blocks
-                return transcribe_blocks(wav,folder,self.model,info,model=self.model_name,device=self.device,language=self.language,seconds=self.block_seconds,callback=self.on_segment,model_fingerprint=self.model_fingerprint)
+                return transcribe_blocks(wav,folder,self.model,info,model=self.model_name,device=self.device,language=self.language,seconds=self.block_seconds,callback=self.on_segment,model_fingerprint=self.model_fingerprint,hotwords=self.hotwords)
             attempts=[]
             for vad in (True,False):
                 # Retry only when the first pass returned no speech despite audible signal.
                 if not vad and (segments or info["rms_pcm"]<80):break
                 segs,meta=self.model.transcribe(str(wav),language=None if self.language=="auto" else self.language,
-                        word_timestamps=True,vad_filter=vad,beam_size=5,task="transcribe",condition_on_previous_text=False)
+                        word_timestamps=True,vad_filter=vad,beam_size=5,task="transcribe",condition_on_previous_text=False,**({"hotwords":self.hotwords} if self.hotwords else {}))
                 segments=[];words=[];all_word_times=True
                 for s in segs:
                     if not s.text.strip():continue
@@ -246,7 +251,7 @@ class Speech:
                          last_recognized_end_s=segments[-1]["end_s"] if segments else None)
             return dict(status=status,language=meta.language,language_probability=float(meta.language_probability),
                         model=self.model_name,device=self.device,audio=info,segments=segments,words=words if all_word_times else [],
-                        transcription_attempts=attempts,quality=quality,alignment_granularity="word" if all_word_times else "segment")
+                        transcription_attempts=attempts,hotwords=self.hotwords,quality=quality,alignment_granularity="word" if all_word_times else "segment")
 
 def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
     stem=f"frame-{idx:06d}"
@@ -457,6 +462,7 @@ def main():
     p.add_argument("--interval",type=float,default=.25);p.add_argument("--stable",type=float,default=.8)
     p.add_argument("--periodic",type=float,default=30.);p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
     p.add_argument("--block-seconds",type=int,choices=[0,15,30,60,120],default=30,help="0: single pass; otherwise resume long audio by blocks")
+    p.add_argument("--hotwords",help="Vocabulário opcional para ASR; até 200 caracteres, sem garantia de acerto")
     p.add_argument("--visual-only",action="store_true");p.add_argument("--download-model",action="store_true");p.add_argument("--consent",action="store_true")
     a=p.parse_args()
     if not a.consent:p.error("Authorize local processing of selected media")
@@ -469,7 +475,7 @@ def main():
     if a.project:
         import os
         os.environ["VISION_PROJECT"]=a.project
-    r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device,block_seconds=a.block_seconds),
+    r=run(inputs,a.out,speech=None if a.visual_only else Speech(a.model,a.language,a.download_model,a.device,block_seconds=a.block_seconds,hotwords=a.hotwords),
           interval=a.interval,stable_s=a.stable,periodic_s=a.periodic,ocr_language=a.ocr_language)
     if r["status"]!="completed":raise SystemExit(2)
 if __name__=="__main__":main()

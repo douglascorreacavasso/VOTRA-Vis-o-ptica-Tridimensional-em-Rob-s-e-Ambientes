@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: '3.11'
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libportaudio2 espeak-ng ffmpeg tesseract-ocr tesseract-ocr-por tesseract-ocr-eng
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libportaudio2 pulseaudio pulseaudio-utils espeak-ng ffmpeg tesseract-ocr tesseract-ocr-por tesseract-ocr-eng
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -29,6 +29,12 @@ jobs:
       - run: python -m pip install -r requirements-vision-desktop.txt "pyinstaller>=6.10,<7"
       - name: Build standalone CPU installer
         run: python build_vision_native.py
+      - name: Initialize virtual Linux audio output
+        if: runner.os == 'Linux'
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=vision_ci
+          pactl set-default-sink vision_ci
       - name: Validate installed executable on Linux
         if: runner.os == 'Linux'
         env:

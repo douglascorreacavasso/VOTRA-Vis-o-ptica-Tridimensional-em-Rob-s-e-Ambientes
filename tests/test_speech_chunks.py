@@ -35,6 +35,18 @@ class BlockTests(unittest.TestCase):
             engine=N(transcribe=Mock(return_value=([],N(language="pt",language_probability=.9))))
             r=transcribe_blocks(wav,root,engine,dict(samples=n),model="fake",device="cpu")
             self.assertEqual(r["status"],"no_speech_detected");self.assertEqual(len(r["review_intervals"]),2);self.assertEqual(engine.transcribe.call_count,4)
+    def test_hotwords_and_checkpoint(self):
+        from vision_common.media_mining import validate_hotwords
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);wav=root/"audio.wav";n=11*16000
+            with wave.open(str(wav),"wb") as f:
+                f.setparams((1,2,16000,0,"NONE","not compressed"));f.writeframes(np.zeros(n,dtype="<i2").tobytes())
+            engine=N(transcribe=Mock(return_value=([],N(language="pt",language_probability=.9))))
+            r=transcribe_blocks(wav,root,engine,dict(samples=n),model="fake",device="cpu",hotwords="Redis Docker")
+            self.assertEqual(engine.transcribe.call_args.kwargs["hotwords"],"Redis Docker")
+            self.assertEqual(r["hotwords"],"Redis Docker")
+            with self.assertRaises(ValueError):transcribe_blocks(wav,root,engine,dict(samples=n),model="fake",device="cpu",hotwords="other")
+            with self.assertRaises(ValueError):validate_hotwords("x"*201)
     def test_repetition_flag(self):
         self.assertIn("repeated_phrases",assess([dict(text="um dois tres "*15,avg_logprob=-.2)],500)["flags"])
 if __name__=="__main__":unittest.main()

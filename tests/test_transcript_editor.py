@@ -32,6 +32,27 @@ class EditorTests(unittest.TestCase):
             self.assertIn("Captura idêntica à figura 1"," ".join(p.text for p in doc.paragraphs))
             self.assertTrue((prior/"frame-000001.png").exists())
             events[1]["kind"]="localized_visual_change";self.assertEqual(duplicates(prior,events),{})
+    def test_conservative_similarity(self):
+        from vision_common.visual_dedup import duplicate_details
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);base=np.full((96,96,3),100,dtype=np.uint8)
+            frames=[base,base+1,base+2,base+3,base+3,base+3]
+            frames[4]=frames[4].copy();frames[4][12:15,12:15]=120
+            events=[]
+            for i,frame in enumerate(frames):
+                name=f"f{i}.png";Image.fromarray(frame).save(root/name)
+                events.append(dict(frame=name,kind="initial_frame" if i==0 else "periodic_snapshot",annotated=None,ocr=dict(text="OCR",status="ok"),extracted_regions=[]))
+            details=duplicate_details(root,events)
+            self.assertEqual(details["f1.png"],("f0.png","similar"))
+            self.assertEqual(details["f2.png"],("f0.png","similar"))
+            self.assertNotIn("f3.png",details) # no cumulative drift
+            self.assertNotIn("f4.png",details) # local detail
+            self.assertNotIn("f5.png",details) # local detail disappears
+            events[1]["extracted_regions"]=[{"file":"crop.png"}]
+            self.assertNotIn("f1.png",duplicate_details(root,events))
+            events[1]["extracted_regions"]=[];events[1]["ocr"]["text"]="Novo"
+            self.assertNotIn("f1.png",duplicate_details(root,events))
+            self.assertEqual(len(list(root.glob("*.png"))),6)
     def test_audio_export(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);source,prior,events,speech=fixture(root);out=root/"segment.wav"

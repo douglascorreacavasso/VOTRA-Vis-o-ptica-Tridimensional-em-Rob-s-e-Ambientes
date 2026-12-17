@@ -66,9 +66,9 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx",ap
         warning=doc.add_paragraph("DOCUMENTO PARCIAL — TRANSCRIÇÃO AUSENTE OU COM TRECHOS PENDENTES. Não utilizar como transcrição integral.");warning.runs[0].bold=True;warning.runs[0].font.color.rgb=RGBColor.from_string("B42318")
     doc.add_heading("Registro cronológico",1)
     labels={"initial_frame":"Quadro inicial","stable_visual_change":"Mudança visual estabilizada","localized_visual_change":"Alteração localizada","transient_local_change":"Alteração visual transitória","periodic_snapshot":"Captura periódica","final_frame":"Quadro final","photo":"Fotografia"}
-    from .visual_dedup import duplicates
-    duplicate_frames=duplicates(folder,events);shown={}
-    if duplicate_frames:doc.add_paragraph(f"Capturas idênticas referenciadas sem repetir figuras: {len(duplicate_frames)}. Todos os arquivos e horários permanecem preservados.",style="Caption")
+    from .visual_dedup import duplicate_details
+    duplicate_frames=duplicate_details(folder,events);shown={}
+    if duplicate_frames:doc.add_paragraph(f"Capturas idênticas ou conservadoramente semelhantes referenciadas sem repetir figuras: {len(duplicate_frames)}. Todos os arquivos e horários permanecem preservados.",style="Caption")
     n=0
     for row in report["timeline"]:
         if row["kind"]=="speech":
@@ -77,8 +77,10 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx",ap
             doc.add_paragraph(row["text"])
         else:
             e=row["event"];doc.add_heading(f"{stamp(e['time_s'])}  |  {labels.get(e['kind'],e['kind'])}",2)
-            if e["frame"] in duplicate_frames and duplicate_frames[e["frame"]] in shown:
-                doc.add_paragraph(f"Captura idêntica à figura {shown[duplicate_frames[e['frame']]]}; original preservado: {e['frame']}.",style="Caption")
+            if e["frame"] in duplicate_frames and duplicate_frames[e["frame"]][0] in shown:
+                target,kind=duplicate_frames[e["frame"]]
+                label="idêntica" if kind=="exact" else "visualmente semelhante (limiar conservador)"
+                doc.add_paragraph(f"Captura {label} à figura {shown[target]}; original preservado: {e['frame']}.",style="Caption")
                 continue
             n+=1;shown[e["frame"]]=n
             img=e["annotated"] or e["frame"]

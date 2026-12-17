@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from votra.human_perception import MediaPipeHuman
+from votra.gesture_events import GestureEvents
 def main():
     p=argparse.ArgumentParser()
     for name in ("holistic","gesture","pose-image","hand-image","out"):p.add_argument("--"+name,required=True)
@@ -18,5 +19,12 @@ def main():
         rgb=np.asarray(Image.open(a.pose_image).convert("RGB"))
         first=m.observe(rgb,0); second=m.observe(rgb,40)
         assert len(first["pose_landmarks"])==33 and len(second["pose_landmarks"])==33
-    Path(a.out).write_text(json.dumps({"pose":pose,"hand":hand,"video_second":second},allow_nan=False,indent=2),encoding="utf-8")
+    with MediaPipeHuman(a.holistic,a.gesture,video=True) as m:
+        image=np.asarray(Image.open(a.hand_image).convert("RGB"))
+        events=GestureEvents(min_score=.5)
+        for t in (0,40,80):
+            observed=m.observe(image,t)
+            result=events.update(observed)
+        assert any(o["status"]=="repeated_gesture_candidate" and o.get("label")=="Thumb_Up" for o in result["observations"]), result
+    Path(a.out).write_text(json.dumps({"pose":pose,"hand":hand,"video_second":second,"gesture_event":result},allow_nan=False,indent=2),encoding="utf-8")
 if __name__=="__main__":main()

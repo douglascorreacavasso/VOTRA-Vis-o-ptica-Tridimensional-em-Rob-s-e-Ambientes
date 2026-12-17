@@ -25,7 +25,8 @@
     "Revisar transcrição (JSON)": "vision_common.transcript_review",
     "Editor visual de transcrição": "vision_common.transcript_editor",
     "Revisão por interlocutor": "vision_common.speaker_review",
-    "Rastreamento visual de movimento": "vision_common.motion_review"
+    "Rastreamento visual de movimento": "vision_common.motion_review",
+    "Reconstrução de superfície e textura": "vision_common.surface_reconstruction"
   },
   "native_tools": {
     "Grafo de poses": "votra.pose_graph",
@@ -45,7 +46,8 @@
     "Revisar transcrição (JSON)": "vision_common.transcript_review",
     "Editor visual de transcrição": "vision_common.transcript_editor",
     "Revisão por interlocutor": "vision_common.speaker_review",
-    "Rastreamento visual de movimento": "vision_common.motion_review"
+    "Rastreamento visual de movimento": "vision_common.motion_review",
+    "Reconstrução de superfície e textura": "vision_common.surface_reconstruction"
   },
   "native_extra": []
 }

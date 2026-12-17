@@ -35,6 +35,12 @@ def main():
     assert len(result)==2 and all(r["changed_pixels"]==10000 for r in result)
     from PIL import Image
     photo=root/"foto de teste.png";Image.new("RGB",(120,80),"white").save(photo)
+    import numpy as np
+    depth=root/"depth.npy";np.save(depth,np.full((80,120),2.,np.float32))
+    surface=evidence/"surface-installed"
+    check([app,"--tool","vision_common.surface_reconstruction",photo,"--depth-npy",depth,"--intrinsics","100","100","60","40","--out",surface,"--consent"])
+    sr=json.loads((surface/"manifest.json").read_text(encoding="utf-8"))
+    assert sr["faces"]>0 and (surface/"surface.obj").is_file()
     mining=evidence/"media-mining"
     p=subprocess.run([str(app),"--tool","vision_common.media_mining",str(photo),"--out",str(mining),"--visual-only","--consent"],timeout=180)
     # Tesseract is an external dependency; a partial OCR result is allowed, but document generation is mandatory.
@@ -75,7 +81,7 @@ def main():
         shutil.rmtree(target)
     assert external.read_text(encoding="utf-8")=="preserve"
     (evidence/"resultado.json").write_text(json.dumps(dict(project=PROJECT,install=True,gui=True,tools=True,
-        actual_4k8k_cpu=True,actual_media_photo_docx=True,actual_installed_asr=actual_asr,uninstall=True,external_data_preserved=True,
+        actual_4k8k_cpu=True,actual_surface_obj=True,actual_media_photo_docx=True,actual_installed_asr=actual_asr,uninstall=True,external_data_preserved=True,
         native_profile="cpu_only_no_pretrained_models",signed=False),indent=2),encoding="utf-8")
     print("Native install / GUI / tools / 4K8K / uninstall: PASS",flush=True)
 if __name__=="__main__":main()

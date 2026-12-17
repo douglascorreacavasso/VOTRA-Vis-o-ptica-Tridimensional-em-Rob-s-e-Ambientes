@@ -40,3 +40,6 @@ Classificação conservadora de recortes em tabelas com grade completa, gráfico
 
 ## Rodada 24 — movimento (0.3.9 candidato)
 Ferramenta Rastreamento visual de movimento: `VIDEO --cursor-template CURSOR.png --hotspot 0 0 --out NOVA_PASTA --consent`. Recorte na mesma escala e fundo compatível; posição e velocidade candidatas sem comprovação de clique. JSONL, manifesto SHA-256 e preview. Ambiente Python opcional MediaPipe 0.10.x, modelos locais `--hand-model HAND.task --pose-model POSE.task`, 21/33 pontos, Z relativo. Sem identidade persistente ou profundidade métrica. MediaPipe não incluso no instalador nativo. Referência: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker .
+
+## Rodada 25 — superfície observada e textura (0.3.10 candidato)
+Reconstrução de superfície e textura: `FOTO --out NOVA_PASTA --consent` exporta RGB observado, detalhe RMS, direcionalidade e validade. Acrescente `--depth-npy Z.npy --intrinsics fx fy cx cy --stride 2` para OBJ/MTL com UV e normais, com Z óptico alinhado em metros. Lacunas e descontinuidades rejeitadas; nenhuma geometria oculta inventada. NPZ, SHA-256, limite de 8,85 milhões de pixels e um milhão de vértices. RGB não é albedo e detalhe visual não é rugosidade física. Sensores reais pendentes.

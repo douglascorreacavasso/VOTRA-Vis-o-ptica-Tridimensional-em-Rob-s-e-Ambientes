@@ -15,3 +15,4 @@ jobs:
       - run: python -c "import open3d; print(open3d.__version__)"
       - run: python -m unittest discover -s tests -p test_open3d_mapping.py -v
       - run: python -m unittest discover -s tests -p test_open3d_registration.py -v
+      - run: python -m unittest discover -s tests -p test_open3d_obstacles.py -v

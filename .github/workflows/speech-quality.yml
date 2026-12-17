@@ -1,0 +1,30 @@
+name: Brazilian Portuguese speech quality
+on:
+  push:
+    branches: ['ptsa/visao-20261215']
+    paths: ['**/speech_quality.py','.github/workflows/speech-quality.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PYTHONPATH: .
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy opencv-python-headless Pillow av python-docx faster-whisper
+      - name: Compare real Brazilian Portuguese speech
+        run: python -m vision_common.speech_quality --out asr-quality --models base medium --samples 8 --download-model
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asr-quality
+          path: asr-quality/
+          if-no-files-found: warn

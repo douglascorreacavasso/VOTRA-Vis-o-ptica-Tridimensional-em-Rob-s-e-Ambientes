@@ -8,7 +8,7 @@ import json
 import os
 import re
 from http.server import BaseHTTPRequestHandler,HTTPServer
-from urllib.request import Request,build_opener,ProxyHandler
+from urllib.request import Request,build_opener,ProxyHandler,HTTPRedirectHandler
 from urllib.error import HTTPError
 import numpy as np
 from PIL import Image
@@ -94,6 +94,9 @@ def make_server(token,port=0):
             self.reply(200,result)
     return HTTPServer(("127.0.0.1",port),Handler)
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs):return None
+
 def call(port,token,operation,payload,*,timeout=30):
     _token(token)
     if type(port) is not int or not 1<=port<=65535:raise ValueError("Invalid port")
@@ -102,14 +105,47 @@ def call(port,token,operation,payload,*,timeout=30):
     req=Request("http://127.0.0.1:"+str(port)+"/v1/invoke",data=raw,
                 headers={"Content-Type":"application/json","Authorization":"Bearer "+token},method="POST")
     # Never send local credentials through configured proxies.
-    with build_opener(ProxyHandler({})).open(req,timeout=timeout) as response:
+    with build_opener(ProxyHandler({}),_NoRedirect()).open(req,timeout=timeout) as response:
         body=response.read(MAX_BYTES+1)
     if len(body)>MAX_BYTES:raise ValueError("Response budget exceeded")
     result=_parse(body)
-    if result.get("protocol")!=VERSION or result.get("ok") is not True or result.get("operation")!=operation:raise ValueError("Unexpected response")
+    if result.get("protocol")!=VERSION or result.get("ok") is not True or result.get("operation")!=operation or result.get("engine")!=ENGINE or result.get("execution_authorized") is not False:raise ValueError("Unexpected response")
     return result
+def self_test(count=10):
+    """Real loopback stress probe; no physical accuracy or GPU claims."""
+    import secrets,threading,time,statistics
+    import cv2
+    if type(count) is not int or not 1<=count<=1000:raise ValueError("Invalid sample count")
+    buffer=io.BytesIO();Image.new("RGB",(128,128),(100,100,100)).save(buffer,format="PNG")
+    image=base64.b64encode(buffer.getvalue()).decode("ascii")
+    op="articulation.measure";payload={"points":[[1,0],[0,0],[0,1]],"joints":{"hinge":[0,1,2]}};expected="votra.articulation-measure.v1"
+    token=secrets.token_urlsafe(32);times=[]
+    with make_server(token) as server:
+        t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+        try:
+            port=server.server_port
+            baseline=invoke({"protocol":VERSION,"operation":op,"payload":payload})
+            assert baseline["result"]["schema"]==expected
+            for i in range(count):
+                start=time.perf_counter();result=call(port,token,op,payload)
+                times.append((time.perf_counter()-start)*1000)
+                if result!=baseline:raise RuntimeError("Unstable response")
+            try:call(port,"z"*40,op,payload)
+            except HTTPError as e:
+                if e.code!=401:raise
+            else:raise RuntimeError("Incorrect token accepted")
+        finally:server.shutdown();t.join(5)
+    return {"schema":"perception.sdk-benchmark.v1","engine":ENGINE,"operation":op,"requests":count,
+            "p50_ms":float(statistics.median(times)),"p95_ms":float(np.percentile(times,95)),
+            "requests_per_s":1000*count/max(sum(times),1e-9),"cpu_threads_opencv":cv2.getNumThreads(),
+            "real_loopback":True,"gpu_benchmark":False,"physical_accuracy_verified":False}
+
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--port",type=int,default=DEFAULT_PORT);args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--port",type=int,default=DEFAULT_PORT)
+    p.add_argument("--self-test",action="store_true");p.add_argument("--samples",type=int,default=10)
+    args=p.parse_args()
+    if args.self_test:
+        print(json.dumps(self_test(args.samples),allow_nan=False));return
     with make_server(os.environ.get("PERCEPTION_API_TOKEN",""),args.port) as server:
         server.serve_forever()
 ENGINE="votra"

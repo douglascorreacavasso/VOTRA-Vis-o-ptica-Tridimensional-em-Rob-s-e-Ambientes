@@ -15,3 +15,9 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements-perception-sdk.txt
       - run: python -m unittest discover -s tests -p test_perception_sdk.py -v
+      - run: python -m votra.perception_sdk --self-test --samples 100 > sdk-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perception-sdk-benchmark
+          path: sdk-benchmark.json
+          if-no-files-found: error

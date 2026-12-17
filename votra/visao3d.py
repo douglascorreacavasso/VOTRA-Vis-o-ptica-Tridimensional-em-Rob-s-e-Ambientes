@@ -20,6 +20,8 @@ class MonocularDepth:
         self.device = device or ('cuda' if torch.cuda.is_available() else 'cpu')
         self.processor = AutoImageProcessor.from_pretrained(model, local_files_only=not download)
         self.model = AutoModelForDepthEstimation.from_pretrained(model, local_files_only=not download).to(self.device).eval()
+        if getattr(self.model.config,'depth_estimation_type',None)!='relative':
+            raise ValueError('Use a relative inverse-depth checkpoint; no metric model in this interface')
 
     def predict(self, rgb):
         rgb_check(rgb)

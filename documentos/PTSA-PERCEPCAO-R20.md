@@ -1,0 +1,2 @@
+# R20 — candidato convergente
+SDK incluído no instalador CPU existente e smoke HTTP no executável instalado. CI candidato, não release ou homologação completa. Permanecem CUDA MVS, AliceVision, modelos opcionais, sensores, SLAM, SAM2, dados reais, integração completa e exportação revisada de experiências. Preserva branches e versões oficiais.

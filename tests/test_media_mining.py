@@ -93,6 +93,36 @@ class MediaTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Altered visual evidence"):
                 recover(v,pf,root/"tampered",speech)
             self.assertFalse((root/"tampered").exists())
+    def test_layout_candidates_and_document(self):
+        from vision_common.visual_layout import analyze_region
+        from vision_common.media_mining import capture_event
+        frame=np.full((300,420,3),255,np.uint8)
+        for x in (30,150,270,390):cv2.line(frame,(x,30),(x,270),(0,0,0),3)
+        for y in (30,110,190,270):cv2.line(frame,(30,y),(390,y),(0,0,0),3)
+        words=[dict(text="42",bbox_px=[45,45,18,15]),dict(text="TOTAL",bbox_px=[170,120,50,16])]
+        o=dict(status="ok",words=words,text="42 TOTAL")
+        a=analyze_region(frame,[27,27,367,247],o)
+        self.assertEqual(a["kind"],"ruled_table_candidate",a)
+        self.assertEqual((a["rows"],a["columns"]),(3,3))
+        self.assertEqual(a["cells"][0][0]["text"],"42")
+        self.assertEqual(a["cells"][1][1]["text"],"TOTAL")
+        self.assertFalse(a["values_verified"])
+        self.assertEqual(analyze_region(np.full_like(frame,255),[0,0,420,300],o)["kind"],"unknown")
+        chart=np.full((300,420,3),255,np.uint8)
+        cv2.line(chart,(40,30),(40,260),(0,0,0),2);cv2.line(chart,(40,260),(400,260),(0,0,0),2)
+        for x,y in [(90,160),(180,90),(270,50)]:cv2.rectangle(chart,(x,y),(x+35,259),(0,0,0),-1)
+        b=analyze_region(chart,[0,0,420,300],dict(status="ok",words=[]))
+        self.assertEqual(b["kind"],"bar_chart_candidate",b)
+        self.assertEqual(len(b["bars_px"]),3);self.assertNotIn("values",b)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);source=root/"grid.png";Image.fromarray(frame).save(source)
+            report=run([source],root/"out",ocr_reader=lambda *_:o)
+            self.assertEqual(report["status"],"completed",report)
+            item=root/"out"/"000001";data=json.loads((item/"dados.json").read_text())
+            layouts=[r["layout"] for r in data["events"][0]["extracted_regions"]]
+            self.assertTrue(any(r["kind"]=="ruled_table_candidate" for r in layouts),layouts)
+            doc=Document(item/"aula.docx")
+            self.assertTrue(any(c.text=="42" for t in doc.tables for row in t.rows for c in row.cells))
     def test_real_audio_extraction(self):
         import av
         from fractions import Fraction

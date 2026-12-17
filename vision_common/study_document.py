@@ -90,5 +90,13 @@ def build_document(folder,source,report,project="Vision",filename="aula.docx",ap
             if e["annotated"]:doc.add_paragraph("Original preservado: "+e["frame"],style="Caption")
             for i,region in enumerate(e["extracted_regions"],1):
                 figure(doc,folder/region["file"],f"Figura {n}.{i} — Recorte visual candidato; sem classificação semântica confirmada.",11.5,5.5)
+                layout=region.get("layout",{});kind=layout.get("kind")
+                if kind=="ruled_table_candidate":
+                    doc.add_paragraph("Tabela candidata — OCR não verificado; células vazias podem conter texto não reconhecido.",style="Caption")
+                    grid=doc.add_table(rows=len(layout["cells"]),cols=layout["columns"]);grid.style="Table Grid"
+                    for ri,row in enumerate(layout["cells"]):
+                        for ci,cell in enumerate(row):grid.cell(ri,ci).text=cell["text"]
+                elif kind=="bar_chart_candidate":doc.add_paragraph(f"Gráfico de barras candidato: {len(layout['bars_px'])} formas detectadas. Sem escala ou valores confirmados.",style="Caption")
+                elif kind=="diagram_candidate":doc.add_paragraph("Diagrama candidato — conexões e significado não verificados.",style="Caption")
     if append_to is None:doc.save(folder/filename)
     return doc

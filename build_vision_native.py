@@ -55,7 +55,7 @@ def installer(payload):
         body=f"""[Setup]
 AppId=DouglasCorreaCavasso.{NAME}.Candidate
 AppName={NAME} (candidate)
-AppVersion=0.3.7
+AppVersion=0.3.8
 AppPublisher=Douglas Correa Cavasso
 DefaultDirName={{localappdata}}\\Programs\\{NAME}
 DefaultGroupName={NAME}

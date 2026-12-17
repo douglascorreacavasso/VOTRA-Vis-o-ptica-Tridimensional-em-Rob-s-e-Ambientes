@@ -260,14 +260,16 @@ def capture_event(folder,t,frame,box,kind,delta,language,ocr_reader,idx=0):
     if box is not None:
         annotation=folder/(stem+"-arrow.jpg")
         Image.fromarray(cv2.cvtColor(marked(frame,box),cv2.COLOR_BGR2RGB)).save(annotation,quality=93)
+    from .visual_layout import analyze_region
+    recognized=ocr_reader(frame,language)
     crops=[]
     for i,row in enumerate(diagram_candidates(frame)):
         x,y,w,h=row["bbox_px"];p=folder/(stem+f"-region-{i:02d}.jpg")
         Image.fromarray(cv2.cvtColor(frame[y:y+h,x:x+w],cv2.COLOR_BGR2RGB)).save(p,quality=94)
-        crops.append(dict(row,file=p.name))
+        crops.append(dict(row,file=p.name,layout=analyze_region(frame,row["bbox_px"],recognized)))
     return dict(time_s=round(t,6),kind=kind,frame=path.name,annotated=annotation.name if annotation else None,
                 changed_bbox_px=box,changed_fraction=delta,action_verified=False,
-                visual=visual_facts(frame),ocr=ocr_reader(frame,language),extracted_regions=crops)
+                visual=visual_facts(frame),ocr=recognized,extracted_regions=crops)
 
 def mine_video(path,folder,interval=.25,stable_s=.8,periodic_s=30.,language="por+eng",ocr_reader=ocr,frame_reader=video_frames,on_event=None):
     events=[];anchor=prev=None;last_t=None;last_capture=0.;pending=False;stable_since=None
@@ -352,7 +354,10 @@ def documents(folder,source,report,partial=False,project=None):
         else:
             e=row["event"];lines.extend([f"## [{stamp(e['time_s'])}] {e['kind']}","",f"![Evidência visual]({e['annotated'] or e['frame']})",""])
             if e["ocr"]["text"]:lines.extend(["OCR: "+e["ocr"]["text"],""])
-            for region in e["extracted_regions"]:lines.extend([f"![Recorte visual candidato]({region['file']})",""])
+            for region in e["extracted_regions"]:
+                lines.extend([f"![Recorte visual candidato]({region['file']})",""])
+                layout=region.get("layout",{})
+                if layout.get("kind") not in (None,"unknown"):lines.extend(["Estrutura candidata: "+layout["kind"]+" (revisão necessária).",""])
     (folder/"aula.md").write_text("\n".join(lines),encoding="utf-8")
     speech=report["speech"]
     from .subtitles import export

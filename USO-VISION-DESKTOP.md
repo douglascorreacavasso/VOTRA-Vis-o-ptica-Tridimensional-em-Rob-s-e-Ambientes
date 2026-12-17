@@ -43,3 +43,6 @@ Ferramenta Rastreamento visual de movimento: `VIDEO --cursor-template CURSOR.png
 
 ## Rodada 25 — superfície observada e textura (0.3.10 candidato)
 Reconstrução de superfície e textura: `FOTO --out NOVA_PASTA --consent` exporta RGB observado, detalhe RMS, direcionalidade e validade. Acrescente `--depth-npy Z.npy --intrinsics fx fy cx cy --stride 2` para OBJ/MTL com UV e normais, com Z óptico alinhado em metros. Lacunas e descontinuidades rejeitadas; nenhuma geometria oculta inventada. NPZ, SHA-256, limite de 8,85 milhões de pixels e um milhão de vértices. RGB não é albedo e detalhe visual não é rugosidade física. Sensores reais pendentes.
+
+## Rodadas 26–30 — candidato 0.4.0
+Novo motor `vision_common.final_tools`: `multiview MANIFEST` (superfícies observadas independentes em coordenadas mundiais, nuvem combinada), `bridge PASTA_SUPERFICIE` (referência de jogo sem colisão, 4096 vértices/8192 faces), `learn BUNDLE --validation-group GRUPO` (treino supervisionado separado com relatório), `depth-check --backend cpu|cuda` (paridade sintética, CUDA externo). Todos exigem `--out NOVA --consent`. Não comprova calibração real, material PBR ou sólido fechado. Não promove pesos nem versão estável.

@@ -41,6 +41,8 @@ def main():
     check([app,"--tool","vision_common.surface_reconstruction",photo,"--depth-npy",depth,"--intrinsics","100","100","60","40","--out",surface,"--consent"])
     sr=json.loads((surface/"manifest.json").read_text(encoding="utf-8"))
     assert sr["faces"]>0 and (surface/"surface.obj").is_file()
+    check([app,"--tool","vision_common.final_tools","bridge",surface,"--out",evidence/"game-reference","--consent"])
+    check([app,"--tool","vision_common.final_tools","depth-check","--out",evidence/"depth-check","--consent"])
     mining=evidence/"media-mining"
     p=subprocess.run([str(app),"--tool","vision_common.media_mining",str(photo),"--out",str(mining),"--visual-only","--consent"],timeout=180)
     # Tesseract is an external dependency; a partial OCR result is allowed, but document generation is mandatory.

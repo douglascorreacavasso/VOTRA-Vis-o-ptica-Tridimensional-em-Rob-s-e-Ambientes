@@ -2,9 +2,9 @@ name: Media mining integration
 on:
   push:
     branches: ['ptsa/visao-20261215']
-    paths: ['**/media_mining.py','**/speech_chunks.py','**/surface_reconstruction.py','**/test_surface_reconstruction.py','**/motion_review.py','**/test_motion_review.py','**/speaker_review.py','**/test_speaker_review.py','**/subtitles.py','**/transcript_review.py','**/transcript_editor.py','**/visual_dedup.py','**/test_transcript_editor.py','**/test_transcript_review.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/speech_chunks.py','**/surface_reconstruction.py','**/final_tools.py','**/test_final_tools.py','**/test_surface_reconstruction.py','**/motion_review.py','**/test_motion_review.py','**/speaker_review.py','**/test_speaker_review.py','**/subtitles.py','**/transcript_review.py','**/transcript_editor.py','**/visual_dedup.py','**/test_transcript_editor.py','**/test_transcript_review.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
   pull_request:
-    paths: ['**/media_mining.py','**/speech_chunks.py','**/surface_reconstruction.py','**/test_surface_reconstruction.py','**/motion_review.py','**/test_motion_review.py','**/speaker_review.py','**/test_speaker_review.py','**/subtitles.py','**/transcript_review.py','**/transcript_editor.py','**/visual_dedup.py','**/test_transcript_editor.py','**/test_transcript_review.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
+    paths: ['**/media_mining.py','**/speech_chunks.py','**/surface_reconstruction.py','**/final_tools.py','**/test_final_tools.py','**/test_surface_reconstruction.py','**/motion_review.py','**/test_motion_review.py','**/speaker_review.py','**/test_speaker_review.py','**/subtitles.py','**/transcript_review.py','**/transcript_editor.py','**/visual_dedup.py','**/test_transcript_editor.py','**/test_transcript_review.py','**/test_speech_chunks.py','**/media_recovery.py','**/batch_document.py','**/test_media_mining.py','**/media_benchmark.py','**/desktop.py','**/branding.py','**/study_document.py','**/speech_setup.py','**/test_speech_setup.py','.github/workflows/media-mining.yml']
 jobs:
   media:
     runs-on: ubuntu-latest
@@ -27,6 +27,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_speaker_review.py -v
       - run: python -m unittest discover -s tests -p test_motion_review.py -v
       - run: python -m unittest discover -s tests -p test_surface_reconstruction.py -v
+      - run: python -m unittest discover -s tests -p test_final_tools.py -v
       - name: Prepare shared local ASR cache
         run: python -m vision_common.speech_setup prepare --model medium --download-model --consent
       - name: Actual GUI selection and media preview

@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 resultados/
 .pytest_cache/
+instalador_gerado/
+_build_instalador/

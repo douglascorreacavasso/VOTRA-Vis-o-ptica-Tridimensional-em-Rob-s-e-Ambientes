@@ -1,0 +1,36 @@
+name: VOTRA MediaPipe real inference
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Native runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libgles2 libportaudio2
+      - run: pip install -r requirements-human.txt
+      - name: Explicit upstream test assets
+        run: |
+          mkdir -p /tmp/votra-models
+          cd /tmp/votra-models
+          curl --fail --location --retry 2 -o holistic.task https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/1/holistic_landmarker.task
+          curl --fail --location --retry 2 -o gesture.task https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+          curl --fail --location --retry 2 -o pose.jpg https://storage.googleapis.com/mediapipe-assets/male_full_height_hands.jpg
+          curl --fail --location --retry 2 -o hand.jpg https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg
+          sha256sum *.task *.jpg > hashes.txt
+      - name: Execute actual models on official samples
+        run: PYTHONPATH=. python experiments/mediapipe_smoke.py --holistic /tmp/votra-models/holistic.task --gesture /tmp/votra-models/gesture.task --pose-image /tmp/votra-models/pose.jpg --hand-image /tmp/votra-models/hand.jpg --out mediapipe-evidence.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mediapipe-inference-evidence
+          path: |
+            mediapipe-evidence.json
+            /tmp/votra-models/hashes.txt

@@ -1,0 +1,2 @@
+# R19 — convergência e estresse
+Dois pais: ee3fe13d3de5259e7490984628faf72d45967fde, 3a38d9d7947bcb949595b05b7f904170c8e0978a; ancestral 4deb6f5be491150de78156c77a0730242719b9fe. 85 alterações importadas; nenhum conflito de conteúdo. SDK valida motor, bloqueia redirects e mede 100 chamadas HTTP locais (p50/p95/throughput), evidência CI sintética; não é teste GPU ou sensor.

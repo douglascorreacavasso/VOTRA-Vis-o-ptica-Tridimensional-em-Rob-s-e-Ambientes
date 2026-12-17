@@ -13,6 +13,11 @@ from .export_bundle import export_directory
 from .calibration import StereoProfile
 from .optics import stereo_sensitivity
 from .dual_capture import DualCapture
+from .motion_check import MotionCheck
+from .relative_pose import RelativePose
+from .local_map import LocalMap
+from .revisit import RevisitCheck
+from .relocalization import locate
 
 
 def save(out,rgb,drawn,scene,depth,camera):
@@ -59,6 +64,14 @@ def main():
     p.add_argument("--static-pair",action="store_true",help="Confirma cena estatica; nao ha sincronismo de hardware")
     p.add_argument("--max-pair-gap-ms",type=float,default=30.)
     p.add_argument("--fixed-camera",action="store_true")
+    p.add_argument("--relocalization-check",action="store_true",help="Diagnostico de relocalizacao apos perda de pose; nao retoma mapa")
+    p.add_argument("--revisit-check",action="store_true",help="Diagnostico de revisita sem corrigir mapa")
+    p.add_argument("--map-out",help="Salvar mapa local novo ao encerrar; exige pose relativa e cena estatica")
+    p.add_argument("--relative-pose-static-scene",action="store_true",help="Pose relativa estereo; declara cena estatica e retificada")
+    p.add_argument("--motion-check",action="store_true",help="Diagnostico de movimento dominante; nao prova camera fixa")
+    p.add_argument("--material-model",help="Modelo local supervisionado de aparencia de materiais")
+    p.add_argument("--material-threshold",type=float,default=.8)
+    p.add_argument("--structure",action="store_true",help="Analise detalhada de estruturas e superfícies por quadro; maior custo")
     p.add_argument("--segment",action="store_true",help="Tenta separar silhuetas por aparencia; maior custo")
     p.add_argument("--headless",action="store_true")
     p.add_argument("--max-frames",type=int,default=0)
@@ -73,6 +86,12 @@ def main():
         if a.right_camera<0 or int(a.source)==a.right_camera or not np.isfinite(a.max_pair_gap_ms) or a.max_pair_gap_ms<=0:
             p.error("Indices distintos e tolerancia positiva obrigatorios")
     elif a.static_pair:p.error("--static-pair exige --right-camera")
+    if a.relative_pose_static_scene and (a.mode!="stereo-sbs" or a.right_camera is not None or a.fixed_camera):
+        p.error("Pose relativa exige estereo sincronizado, cena estatica e sem --fixed-camera")
+    if a.relocalization_check and not a.revisit_check:p.error('--relocalization-check exige --revisit-check')
+    if a.revisit_check and not a.map_out:p.error('--revisit-check exige --map-out')
+    if a.map_out and (not a.relative_pose_static_scene or Path(a.map_out).exists()):
+        p.error('--map-out exige --relative-pose-static-scene e pasta nova')
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -92,7 +111,9 @@ def main():
             raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
         p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
-    engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
+    from vision_common.annotate import load
+    material_model=load(a.material_model) if a.material_model else None
+    engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold,material_model=material_model,material_threshold=a.material_threshold,structure=a.structure)
     source=int(a.source) if a.source.isdecimal() else a.source
     dual=a.right_camera is not None
     if dual:
@@ -105,6 +126,10 @@ def main():
             cap.release();p.exit(2,"Nao foi possivel abrir a fonte de video.\n")
         fps=cap.get(cv2.CAP_PROP_FPS)
     clock=FrameClock(file_source=not dual and isinstance(source,str) and Path(source).is_file(),fps=fps)
+    motion=MotionCheck() if a.motion_check else None
+    pose=RelativePose() if a.relative_pose_static_scene else None
+    local_map=LocalMap() if a.map_out else None
+    revisit=RevisitCheck() if a.revisit_check else None
     i=0;consecutive_rejects=0
     try:
         while True:
@@ -136,6 +161,13 @@ def main():
                     depth=depth_for_pair(rgb,np.ascontiguousarray(right),camera,a.baseline_m,a.disparities,a.offset_px)
             scene,z=engine.process(rgb,tracking_time,depth=depth,camera=camera)
             clock.annotate(scene,tracking_time,time_source,arrival)
+            if motion is not None:
+                scene['image_motion']=motion.update(rgb)
+                if a.fixed_camera and scene['image_motion']['status']!='low_image_motion':
+                    engine.tracker.invalidate_metric_history()
+                    scene['metric_velocity_gate']='blocked_by_image_motion_diagnostic'
+                    for track in scene['tracks']:
+                        for key in ('velocity_xyz_m_s','speed_m_s'):track[key]=None
             if pair_meta:
                 scene["pair_capture"]=pair_meta
                 scene["velocity_time_basis"]="unavailable_static_software_pair"
@@ -150,6 +182,17 @@ def main():
                 scene["calibration"]={"method":"chessboard_stereo_profile","size":list(profile.size),
                     "baseline_m":profile.baseline_m,"intrinsics":vars(profile.camera),
                     "rms_px":profile.data.get("rms_px"),"heldout_vertical_p95_px":profile.data.get("heldout_vertical_p95_px")}
+            if pose is not None:
+                scene['relative_pose']=pose.update(rgb,depth,camera,i)
+                if local_map is not None:
+                    scene['local_map']=local_map.update(rgb,depth,camera,i,scene['relative_pose'])
+                    if revisit is not None and scene['local_map']['status']=='mapping':
+                        scene['revisit']=revisit.update(rgb,depth,camera,i,local_map.world)
+                        if scene['revisit']['status']=='revisit_candidate':
+                            local_map.revisit_reports.append(dict(frame=i,**scene['revisit']))
+                    elif a.relocalization_check and scene['local_map']['reason']=='pose_chain_interrupted' and i%10==0 and len(local_map.relocalization_reports)<30:
+                        scene['relocalization']=locate(rgb,depth,camera,i,revisit.keys)
+                        local_map.relocalization_reports.append(dict(frame=i,**scene['relocalization']))
             drawn=overlay(rgb,scene);i+=1
             if a.export_every and i%a.export_every==0: save(a.out,rgb,drawn,scene,z,camera)
             if not a.headless:
@@ -158,6 +201,12 @@ def main():
                 if key in (27,ord("q")): break
                 if key==ord("s"): save(a.out,rgb,drawn,scene,z,camera)
             if a.max_frames and i>=a.max_frames: break
+        if local_map is not None:
+            if local_map.trajectory:
+                local_map.export(a.map_out)
+                print('Mapa local salvo:',a.map_out,flush=True)
+            else:
+                print('Nenhuma observacao metrica aceita; mapa nao salvo.',flush=True)
     finally:
         cap.release()
         if not a.headless: cv2.destroyAllWindows()

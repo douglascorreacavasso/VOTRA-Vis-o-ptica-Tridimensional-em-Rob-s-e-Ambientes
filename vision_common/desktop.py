@@ -276,6 +276,12 @@ def main():
         launch(explicit_args=[source,"--prior",prior,"--out",str(out),"--project",c["project"],"--consent",*extra],output=out)
     if "vision_common.media_recovery" in c["tools"].values():
         ttk.Button(buttons,text="Recuperar transcrição",command=recover_dialog).pack(side=button_side,padx=4,pady=3,fill="x")
+    if "vision_common.transcript_editor" in c["tools"].values():
+        def open_editor():
+            if state["proc"] is not None:return
+            selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.transcript_editor"))
+            launch(explicit_args=["--project",c["project"]])
+        ttk.Button(buttons,text="Editor de fala",command=open_editor).pack(side=button_side,padx=4,pady=3,fill="x")
     ttk.Button(buttons,text="Abrir resultados",command=open_output).pack(side=button_side,padx=4,pady=3,fill="x")
     def cancel():
         if state["proc"] is not None:state["proc"].terminate()

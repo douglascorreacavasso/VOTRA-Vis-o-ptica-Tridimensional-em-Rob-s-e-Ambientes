@@ -24,3 +24,7 @@ Acima de 30 s: blocos de 30 s, contexto nas bordas de 1,5 s, checkpoints atômic
 
 ## Revisão e legendas (0.3.4)
 Exportação SRT/VTT por segmentos, sufixo -parcial quando incompleto. Ferramenta Revisar transcrição (JSON): python -m vision_common.transcript_review template --prior ITEM --out revisao.json; edite corrected_text; python -m vision_common.transcript_review apply VIDEO --prior ITEM --edits revisao.json --out NOVA_PASTA --project VOTRA --consent. Preserva originais, intervalos e lacunas; descarta tempos por palavra após edição. OCR escuro tenta CLAHE/inversão sem mudar coordenadas, seleção heurística auditável.
+
+
+## Editor visual e apresentação compacta (0.3.5)
+Editor de fala abre análise e vídeo original, pesquisa segmentos, filtra intervalos suspeitos, corrige texto, salva e reabre rascunho JSON, exporta trecho WAV e gera novo documento/legendas. Use o WAV em seu player. Origem e horários preservados. DOCX referencia capturas periódicas/finais consecutivas com PNG byte a byte idêntico e OCR igual, sem repetir figura. Não exclui eventos, arquivos, imagens anotadas ou mudanças localizadas. Markdown e JSON mantêm evidências integrais.

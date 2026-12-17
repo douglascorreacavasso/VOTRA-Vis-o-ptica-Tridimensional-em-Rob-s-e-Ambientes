@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 from votra.human_perception import MediaPipeHuman
 from votra.gesture_events import GestureEvents
+from votra.articulation import human_angles
 def main():
     p=argparse.ArgumentParser()
     for name in ("holistic","gesture","pose-image","hand-image","out"):p.add_argument("--"+name,required=True)
@@ -26,5 +27,7 @@ def main():
             observed=m.observe(image,t)
             result=events.update(observed)
         assert any(o["status"]=="repeated_gesture_candidate" and o.get("label")=="Thumb_Up" for o in result["observations"]), result
-    Path(a.out).write_text(json.dumps({"pose":pose,"hand":hand,"video_second":second,"gesture_event":result},allow_nan=False,indent=2),encoding="utf-8")
+    angles=human_angles(pose)
+    assert any(v is not None for v in angles["angles_deg"]["body"].values()), angles
+    Path(a.out).write_text(json.dumps({"pose":pose,"hand":hand,"video_second":second,"gesture_event":result,"articulation":angles},allow_nan=False,indent=2),encoding="utf-8")
 if __name__=="__main__":main()

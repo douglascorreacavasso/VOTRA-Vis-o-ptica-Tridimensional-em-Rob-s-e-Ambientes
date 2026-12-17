@@ -37,3 +37,6 @@ Ferramenta Revisão por interlocutor: `VIDEO --prior ITEM --out NOVA_PASTA --rtt
 
 ## Rodada 23 — estruturas visuais (0.3.8 candidato)
 Classificação conservadora de recortes em tabelas com grade completa, gráficos de barras e diagramas com nós retangulares. JSON registra geometria e OCR; DOCX inclui tabela editável e avisos. Não infere escala, valores ou relações. Corpus real pendente.
+
+## Rodada 24 — movimento (0.3.9 candidato)
+Ferramenta Rastreamento visual de movimento: `VIDEO --cursor-template CURSOR.png --hotspot 0 0 --out NOVA_PASTA --consent`. Recorte na mesma escala e fundo compatível; posição e velocidade candidatas sem comprovação de clique. JSONL, manifesto SHA-256 e preview. Ambiente Python opcional MediaPipe 0.10.x, modelos locais `--hand-model HAND.task --pose-model POSE.task`, 21/33 pontos, Z relativo. Sem identidade persistente ou profundidade métrica. MediaPipe não incluso no instalador nativo. Referência: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker .

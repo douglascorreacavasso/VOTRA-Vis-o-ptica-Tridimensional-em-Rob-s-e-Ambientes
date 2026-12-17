@@ -1,0 +1,43 @@
+name: MediaPipe optional neural motion
+on:
+  push:
+    branches: ['ptsa/visao-20261215']
+    paths: ['**/motion_review.py','.github/workflows/motion-neural.yml']
+  workflow_dispatch:
+jobs:
+  actual-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'mediapipe>=0.10.21,<0.11' av Pillow python-docx
+      - name: Download public model and sample assets
+        run: |
+          mkdir -p motion-assets
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o motion-assets/hand.task
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o motion-assets/pose.task
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o motion-assets/hands.jpg
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-assets/pose.jpg -o motion-assets/pose.jpg
+      - name: Actual hand and pose inference
+        run: |
+          python -m vision_common.motion_review motion-assets/hands.jpg --hand-model motion-assets/hand.task --out neural-evidence/hands --consent
+          python -m vision_common.motion_review motion-assets/pose.jpg --pose-model motion-assets/pose.task --out neural-evidence/pose --consent
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name,key,count in [('hands','hands',21),('pose','poses',33)]:
+              folder=Path('neural-evidence')/name
+              row=json.loads((folder/'movimento.jsonl').read_text())
+              assert row[key] and all(len(r['landmarks'])==count for r in row[key]), row
+              assert (folder/'preview.png').is_file()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neural-motion-evidence
+          path: neural-evidence/

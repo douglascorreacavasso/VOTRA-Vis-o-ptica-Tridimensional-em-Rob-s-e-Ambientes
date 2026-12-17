@@ -1,5 +1,5 @@
 """Local graphical transcript review. Original evidence is never overwritten."""
-import argparse,json,os,tempfile,wave,math
+import argparse,json,os,tempfile,wave,math,threading,queue,re,unicodedata
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
@@ -24,9 +24,70 @@ def export_audio_segment(source,source_hash,row,target):
         with target.open("xb") as raw:
             with wave.open(raw,"wb") as out:out.setparams(params);out.writeframes(data)
 
+# Curated seed glossary. Suggestions are never applied automatically.
+GLOSSARY=("Redis","PostgreSQL","JavaScript","TypeScript","Python","Docker","Kubernetes","GitHub","OpenCV","PyTorch","NumPy","WebSocket","HTTP","HTTPS","JSON","SQL","API","REST","FFmpeg","Whisper","PortAudio","estereoscopia","fotogrametria","triangulação","calibração","diarização","segmentação","infográfico","mimetismo","oclusão","paralaxe","quaternion","texturização","renderização","malha","normalização","interpolação")
+
+def normalize_term(value):
+    return "".join(c for c in unicodedata.normalize("NFKD",value.casefold()) if not unicodedata.combining(c))
+
+def load_glossary(path):
+    with Path(path).open("rb") as f:
+        raw=f.read(131073)
+    if len(raw)>131072:raise ValueError("Glossário excede 128 KiB.")
+    terms=[]
+    for line in raw.decode("utf-8-sig").splitlines():
+        line=line.strip()
+        if not line or line.startswith("#"):continue
+        if len(line)>100 or not line.isprintable():raise ValueError("Termo inválido.")
+        terms.append(line)
+        if len(terms)>1000:raise ValueError("Máximo de 1000 termos.")
+    return tuple(dict.fromkeys(terms))
+
+def glossary_suggestions(text,terms=GLOSSARY):
+    from difflib import SequenceMatcher
+    words=list(dict.fromkeys(re.findall(r"[^\W_]+",text[:2000],flags=re.UNICODE)))[:40]
+    out=[]
+    for word in words:
+        key=normalize_term(word)
+        if len(key)<4 or word in terms:continue
+        ranked=[]
+        for term in terms:
+            target=normalize_term(term)
+            if abs(len(target)-len(key))>3 or " " in target:continue
+            score=SequenceMatcher(None,key,target).ratio()
+            if score>=.74:ranked.append((score,term))
+        if ranked:
+            out.append((word,max(ranked,key=lambda x:(x[0],x[1]))[1]))
+    return out[:12]
+
+def audio_backend():
+    import sounddevice as sd
+    return sd
+
+def play_wav(path,cancel,backend=None):
+    """Play bounded PCM chunks using one stream; abort on cancellation."""
+    if cancel.is_set():return False
+    backend=audio_backend() if backend is None else backend
+    with wave.open(str(path),"rb") as wav:
+        if wav.getsampwidth()!=2:raise ValueError("PCM de 16 bits necessário.")
+        stream=backend.RawOutputStream(samplerate=wav.getframerate(),channels=wav.getnchannels(),dtype="int16")
+        try:
+            stream.start()
+            while not cancel.is_set():
+                chunk=wav.readframes(max(1,wav.getframerate()//20))
+                if not chunk:break
+                stream.write(chunk)
+            if cancel.is_set():stream.abort();return False
+            stream.stop();return True
+        except BaseException:
+            stream.abort();raise
+        finally:stream.close()
+
+
 class Editor:
     def __init__(self,root,project):
         self.root=root;self.project=project;self.theme=profile(project);self.data=None;self.prior=None;self.source=None;self.current=None;self.visible=[]
+        self.play_thread=None;self.cancel_audio=threading.Event();self.audio_results=queue.Queue();self.glossary=GLOSSARY
         root.title(project+" — Revisão de transcrição");root.geometry("1040x670");root.minsize(780,530);root.configure(bg=self.theme["bg"])
         bar=ttk.Frame(root,padding=10);bar.pack(fill="x")
         ttk.Button(bar,text="Abrir análise",command=self.open_analysis).pack(side="left",padx=3)
@@ -55,12 +116,18 @@ class Editor:
         actions=ttk.Frame(right);actions.pack(fill="x",pady=6)
         ttk.Button(actions,text="Restaurar original",command=self.restore).pack(side="left")
         ttk.Button(actions,text="Exportar trecho WAV",command=self.audio).pack(side="right")
+        playback=ttk.Frame(right);playback.pack(fill="x",pady=4)
+        self.play_button=ttk.Button(playback,text="Ouvir trecho",command=self.play);self.play_button.pack(side="left",padx=2)
+        ttk.Button(playback,text="Parar",command=self.stop_audio).pack(side="left",padx=2)
+        ttk.Button(playback,text="Glossário",command=self.show_glossary).pack(side="left",padx=2)
+        ttk.Button(playback,text="Importar termos",command=self.import_glossary).pack(side="left",padx=2)
         ttk.Label(root,text="Os intervalos sinalizados permanecem pendentes. Confira a fala no áudio original antes de corrigir.",wraplength=950).pack(fill="x",padx=15,pady=(0,10))
         root.protocol("WM_DELETE_WINDOW",self.close)
     def load(self,prior,source):
         prior=Path(prior);source=Path(source)
         with tempfile.TemporaryDirectory() as d:data=template(prior,Path(d)/"review.json")
         if digest(source)!=data["source_sha256"]:raise ValueError("Vídeo não corresponde ao checkpoint.")
+        self.stop_audio()
         self.data=data;self.prior=prior;self.source=source;self.current=None;self.visible=[]
         self.corrected.delete("1.0","end");self.query.set("");self.flagged.set(False);self.refresh()
         self.info.set(f"{source.name}  |  {len(data['rows'])} segmentos  |  {len(data['review_intervals'])} intervalos sinalizados")
@@ -80,7 +147,7 @@ class Editor:
         return any(r["start_s"]<x["end_s"] and r["end_s"]>x["start_s"] for x in self.data["review_intervals"])
     def refresh(self):
         if not self.data:return
-        self.persist();old=self.current;self.current=None;self.list.delete(0,"end");self.visible=[]
+        self.stop_audio();self.persist();old=self.current;self.current=None;self.list.delete(0,"end");self.visible=[]
         query=self.query.get().casefold()
         for r in self.data["rows"]:
             if self.flagged.get() and not self.is_flagged(r):continue
@@ -97,6 +164,7 @@ class Editor:
     def select(self,event=None):
         choice=self.list.curselection()
         if not choice or not self.data:return
+        if self.current != self.visible[choice[0]]:self.stop_audio()
         self.persist();self.current=self.visible[choice[0]];r=self.data["rows"][self.current]
         self.time.set(stamp(r["start_s"])+" — "+stamp(r["end_s"])+("  |  REVISAR ÁUDIO" if self.is_flagged(r) else ""))
         self.show_original(r["original_text"]);self.corrected.delete("1.0","end");self.corrected.insert("1.0",r["corrected_text"] or r["original_text"])
@@ -149,10 +217,60 @@ class Editor:
             try:self.root.configure(cursor="watch");self.root.update_idletasks();export_audio_segment(self.source,self.data["source_sha256"],self.data["rows"][self.current],p);self.info.set("Trecho original exportado: "+p)
             except Exception as e:messagebox.showerror("Áudio",str(e),parent=self.root)
             finally:self.root.configure(cursor="")
+    def play(self):
+        if self.current is None:return
+        if self.play_thread is not None and self.play_thread.is_alive():
+            self.info.set("Aguarde o encerramento da reprodução anterior.");return
+        self.cancel_audio=threading.Event()
+        cancel=self.cancel_audio;source=self.source;sha=self.data["source_sha256"]
+        row=dict(self.data["rows"][self.current]);results=self.audio_results
+        self.info.set("Preparando áudio original...")
+        self.play_button.configure(state="disabled")
+        def work():
+            try:
+                with tempfile.TemporaryDirectory() as d:
+                    path=Path(d)/"review.wav"
+                    if not cancel.is_set():export_audio_segment(source,sha,row,path)
+                    if cancel.is_set():return
+                    results.put((cancel,"Reproduzindo trecho original..."))
+                    ok=play_wav(path,cancel)
+                    results.put((cancel,"Reprodução concluída." if ok else "Reprodução interrompida."))
+            except Exception as exc:
+                results.put((cancel,"Áudio indisponível: "+str(exc)+" | Use Exportar WAV."))
+        self.play_thread=threading.Thread(target=work,daemon=True)
+        self.play_thread.start();self.root.after(50,self.poll_audio)
+    def poll_audio(self):
+        while True:
+            try:token,message=self.audio_results.get_nowait()
+            except queue.Empty:break
+            if token is self.cancel_audio and not token.is_set():self.info.set(message)
+        if self.play_thread is not None and self.play_thread.is_alive():
+            self.root.after(50,self.poll_audio)
+        else:
+            self.play_thread=None;self.play_button.configure(state="normal")
+            if self.cancel_audio.is_set():self.info.set("Reprodução interrompida.")
+    def stop_audio(self):
+        if self.play_thread is not None and self.play_thread.is_alive():
+            self.cancel_audio.set();self.info.set("Interrompendo áudio...")
+    def import_glossary(self):
+        path=filedialog.askopenfilename(parent=self.root,filetypes=[("Glossário UTF-8","*.txt")])
+        if path:
+            try:
+                self.glossary=tuple(dict.fromkeys((*GLOSSARY,*load_glossary(path))))
+                self.info.set(f"Glossário carregado: {len(self.glossary)} termos (sessão atual).")
+            except Exception as exc:messagebox.showerror("Glossário",str(exc),parent=self.root)
+    def show_glossary(self):
+        if self.current is None:return
+        text=self.corrected.get("1.0","end-1c")
+        suggestions=glossary_suggestions(text,self.glossary)
+        content="\n".join(f"{word} → {term}" for word,term in suggestions) or "Sem sugestões próximas."
+        messagebox.showinfo("Glossário técnico — revisão manual",content+"\n\nConfira o áudio antes de corrigir. Nenhuma troca automática.",parent=self.root)
     def close(self):
-        if not self.data or messagebox.askyesno("Fechar","Fechar o editor? Salve o rascunho antes de sair.",parent=self.root):self.root.destroy()
+        if not self.data or messagebox.askyesno("Fechar","Fechar o editor? Salve o rascunho antes de sair.",parent=self.root):
+            self.stop_audio();self.root.destroy()
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project",choices=["OTA","OCROTA","VOTRA","Vision"],default=os.environ.get("VISION_PROJECT","Vision"));a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument("--project",choices=["OTA","OCROTA","VOTRA","Vision"],default=os.environ.get("VISION_PROJECT","Vision"));p.add_argument("--check-audio-backend",action="store_true");a=p.parse_args()
+    if a.check_audio_backend:print(audio_backend().get_portaudio_version());return
     root=tk.Tk();Editor(root,a.project);root.mainloop()
 if __name__=="__main__":main()

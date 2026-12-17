@@ -6,3 +6,4 @@ scikit-image>=0.22,<0.27
 av>=13,<17
 python-docx>=1.1,<2
 faster-whisper>=1.1,<2
+sounddevice>=0.5,<0.6

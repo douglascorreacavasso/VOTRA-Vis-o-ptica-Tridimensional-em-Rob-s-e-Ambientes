@@ -28,3 +28,6 @@ Exportação SRT/VTT por segmentos, sufixo -parcial quando incompleto. Ferrament
 
 ## Editor visual e apresentação compacta (0.3.5)
 Editor de fala abre análise e vídeo original, pesquisa segmentos, filtra intervalos suspeitos, corrige texto, salva e reabre rascunho JSON, exporta trecho WAV e gera novo documento/legendas. Use o WAV em seu player. Origem e horários preservados. DOCX referencia capturas periódicas/finais consecutivas com PNG byte a byte idêntico e OCR igual, sem repetir figura. Não exclui eventos, arquivos, imagens anotadas ou mudanças localizadas. Markdown e JSON mantêm evidências integrais.
+
+## Rodada 21 — áudio e glossário (0.3.6 candidato)
+Ouvir trecho reproduz WAV temporário verificado; Parar cancela ou impede início após a decodificação. PortAudio necessário (Linux: libportaudio2). Exportação WAV preservada. Glossário manual, TXT UTF-8 de até 1000 termos por sessão, sem alterar ASR ou treinar modelo. Testes simulam dispositivo; audição física pendente.

@@ -1,5 +1,6 @@
 """Build a standalone CPU candidate and platform installer without replacing prior releases."""
 import json
+import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -28,6 +29,9 @@ def build():
           "--exclude-module","torch","--exclude-module","torchvision","--exclude-module","transformers",
           "--exclude-module","timm","--exclude-module","matplotlib","--collect-submodules","vision_common",
           "--collect-all","faster_whisper","--collect-all","ctranslate2","--collect-all","av","--collect-all","docx","--collect-all","onnxruntime"]
+    if importlib.util.find_spec("_sounddevice_data") is not None:
+        args.extend(["--collect-all","_sounddevice_data"])
+    args.extend(["--hidden-import","sounddevice"])
     for path in CFG["python_paths"]:args.extend(["--paths",str(ROOT/path)])
     for module in sorted(set(config["tools"].values())|set(config.get("native_extra",[]))):
         args.extend(["--hidden-import",module])
@@ -51,7 +55,7 @@ def installer(payload):
         body=f"""[Setup]
 AppId=DouglasCorreaCavasso.{NAME}.Candidate
 AppName={NAME} (candidate)
-AppVersion=0.3.5
+AppVersion=0.3.6
 AppPublisher=Douglas Correa Cavasso
 DefaultDirName={{localappdata}}\\Programs\\{NAME}
 DefaultGroupName={NAME}

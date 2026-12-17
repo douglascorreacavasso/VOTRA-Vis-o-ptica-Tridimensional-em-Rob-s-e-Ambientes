@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install numpy opencv-python-headless Pillow av python-docx faster-whisper
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng xvfb python3-tk
+      - run: pip install numpy opencv-python-headless Pillow av python-docx faster-whisper 'sounddevice>=0.5,<0.6'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-por espeak-ng xvfb python3-tk libportaudio2
       - run: python -m unittest discover -s tests -p test_media_mining.py -v
 
       - run: python -m unittest discover -s tests -p test_speech_setup.py -v

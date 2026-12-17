@@ -59,6 +59,59 @@ class EditorTests(unittest.TestCase):
             export_audio_segment(source,digest(source),speech["segments"][0],out)
             with wave.open(str(out),"rb") as f:self.assertEqual(f.getnframes(),12800)
             with self.assertRaises(FileExistsError):export_audio_segment(source,digest(source),speech["segments"][0],out)
+    def test_audio_stream_and_glossary(self):
+        import threading
+        from vision_common.transcript_editor import play_wav,load_glossary,glossary_suggestions
+        class Stream:
+            def __init__(self,**kw):self.kw=kw;self.data=bytearray();self.events=[]
+            def start(self):self.events.append("start")
+            def write(self,chunk):self.data.extend(chunk)
+            def stop(self):self.events.append("stop")
+            def abort(self):self.events.append("abort")
+            def close(self):self.events.append("close")
+        class Backend:
+            def RawOutputStream(self,**kw):self.stream=Stream(**kw);return self.stream
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);source,prior,events,speech=fixture(root);out=root/"segment.wav"
+            export_audio_segment(source,digest(source),speech["segments"][0],out)
+            backend=Backend();cancel=threading.Event()
+            self.assertTrue(play_wav(out,cancel,backend))
+            with wave.open(str(out),"rb") as f:self.assertEqual(bytes(backend.stream.data),f.readframes(f.getnframes()))
+            self.assertEqual(backend.stream.events,["start","stop","close"])
+            class CancelBackend(Backend):
+                def RawOutputStream(self,**kw):
+                    stream=super().RawOutputStream(**kw)
+                    original=stream.write
+                    def write(chunk):original(chunk);cancel.set()
+                    stream.write=write;return stream
+            backend=CancelBackend()
+            self.assertFalse(play_wav(out,cancel,backend));self.assertEqual(backend.stream.events,["start","abort","close"])
+            self.assertLess(len(backend.stream.data),25600)
+            self.assertIn(("Rédiz","Redis"),glossary_suggestions("Rédiz"))
+            self.assertEqual(glossary_suggestions("Redis"),[])
+            file=root/"terms.txt";file.write_text("FastAPI\nFastAPI\n# note\n",encoding="utf-8")
+            self.assertEqual(load_glossary(file),("FastAPI",))
+            file.write_bytes(b"x"*131073)
+            with self.assertRaises(ValueError):load_glossary(file)
+    def test_gui_audio_controls(self):
+        import tkinter as tk,time,threading
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);source,prior,events,speech=fixture(root);window=tk.Tk()
+            started=threading.Event()
+            def fake_play(path,cancel):
+                started.set();cancel.wait(2);return False
+            try:
+                editor=Editor(window,"OTA");editor.load(prior,source)
+                with patch("vision_common.transcript_editor.play_wav",side_effect=fake_play):
+                    editor.play_button.invoke()
+                    deadline=time.monotonic()+8
+                    while not started.is_set() and time.monotonic()<deadline:window.update();time.sleep(.01)
+                    self.assertTrue(started.is_set());editor.stop_audio()
+                    while editor.play_thread is not None and time.monotonic()<deadline:window.update();time.sleep(.01)
+                    self.assertIsNone(editor.play_thread)
+                    self.assertEqual(str(editor.play_button["state"]),"normal")
+            finally:window.destroy()
     def test_gui_edit(self):
         import tkinter as tk,os
         with tempfile.TemporaryDirectory() as d:

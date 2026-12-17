@@ -21,3 +21,4 @@ jobs:
           name: perception-sdk-benchmark
           path: sdk-benchmark.json
           if-no-files-found: error
+      - run: python -m unittest discover -s tests -p test_perception_panel.py -v

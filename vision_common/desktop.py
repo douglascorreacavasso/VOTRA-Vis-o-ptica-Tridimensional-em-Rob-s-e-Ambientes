@@ -282,6 +282,13 @@ def main():
             selected.set(next(k for k,v in c["tools"].items() if v=="vision_common.transcript_editor"))
             launch(explicit_args=["--project",c["project"]])
         ttk.Button(buttons,text="Editor de fala",command=open_editor).pack(side=button_side,padx=4,pady=3,fill="x")
+    def api_dialog():
+        from .perception_panel import open_panel
+        if state.get("api_window") is not None and state["api_window"].winfo_exists():
+            state["api_window"].lift();return
+        state["api_window"]=open_panel(root,c["project"])
+    api_button=ttk.Button(buttons,text="API local / Integrações",command=api_dialog)
+    api_button.pack(side=button_side,padx=4,pady=3,fill="x")
     ttk.Button(buttons,text="Abrir resultados",command=open_output).pack(side=button_side,padx=4,pady=3,fill="x")
     def cancel():
         if state["proc"] is not None:state["proc"].terminate()
@@ -317,7 +324,12 @@ def main():
                 assert media_button.winfo_ismapped()
                 win=media_dialog();root.update_idletasks();root.update();assert win.winfo_ismapped()
                 win.destroy()
-            print("GUI criada e diálogo de mineração aberto:",c["project"],flush=True)
+            from .perception_panel import open_panel
+            assert api_button.winfo_ismapped()
+            api=open_panel(root,c["project"],test_port=0);root.update_idletasks();root.update()
+            assert api.winfo_ismapped()
+            screenshot(api,"04-api-local");api.destroy()
+            print("GUI criada, mineração e API local testadas:",c["project"],flush=True)
         finally:root.destroy()
     else:root.mainloop()
 if __name__=="__main__":main()

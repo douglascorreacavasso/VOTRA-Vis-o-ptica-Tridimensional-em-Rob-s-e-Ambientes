@@ -38,6 +38,31 @@ class Tests(unittest.TestCase):
         a,_=e.process(self.rgb,1.)
         b,_=e.process(self.rgb,2.)
         self.assertEqual(a["tracks"][0]["track_id"],b["tracks"][0]["track_id"])
+    def test_material_integration_preserves_geometry(self):
+        from vision_common.material import MATERIALS
+        m=dict(feature_version=1,materials=list(MATERIALS),w=np.zeros((537,32)).tolist(),b=[0]*32,v=np.zeros((32,4)).tolist(),c=[5,0,0,0])
+        z=np.full((32,32),2.)
+        plain,_=Engine(Stub()).process(self.rgb,1.,depth=z,camera=self.cam)
+        rich,_=Engine(Stub(),material_model=m).process(self.rgb,1.,depth=z,camera=self.cam)
+        r=rich["regions"][0];p=plain["regions"][0]
+        self.assertNotIn("material_appearance",p)
+        self.assertEqual(r["material_appearance"]["material_candidate"],"paper")
+        self.assertFalse(r["material_appearance"]["composition_verified"])
+        self.assertEqual(r["center_xyz_m"],p["center_xyz_m"])
+        self.assertEqual(r["distance_m"],p["distance_m"])
+    def test_structure_depth_independent_of_shading(self):
+        a=np.full((100,120,3),160,np.uint8);a[:,60:]=60
+        cam=Camera(180,180,60,50)
+        class Wide:
+            def predict(self,rgb,threshold=.65):
+                return [dict(label="surface",score=.9,xyxy=[10,10,110,90])]
+        z=np.full(a.shape[:2],2.,np.float32)
+        s,_=Engine(Wide(),structure=True).process(a,1.,depth=z,camera=cam)
+        self.assertEqual(s["regions"][0]["surface_structure"]["kind"],"planar_candidate")
+        self.assertFalse(any(l["mesh_boundary_candidate"] for l in s["structure"]["lines"]))
+        rgb_only,_=Engine(Wide(),structure=True).process(a,1.)
+        self.assertEqual(rgb_only["regions"][0]["surface_structure"]["kind"],"unknown")
+        self.assertIsNone(rgb_only["regions"][0]["distance_m"])
     def test_stereo_formula_and_crosscheck(self):
         f=np.full((5,8),2.,np.float32)
         r=f.copy();r[2,2]=5

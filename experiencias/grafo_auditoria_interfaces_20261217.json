@@ -1,0 +1,143 @@
+{
+  "schema": "mimicry-experience-graph/1",
+  "id": "auditoria-interfaces-20261217-votra",
+  "date": "2026-12-17",
+  "owner": "Douglas Corrêa Cavasso",
+  "role": "VOTRA",
+  "nodes": [
+    {
+      "id": "capturas-49994877755",
+      "type": "evidence",
+      "label": "Qualidade óptica de capturas digitais",
+      "status": "observed",
+      "source": "https://github.com/douglascorreacavasso/Marketron/tree/evidencias/telas-49994877755/documentos/capturas/rodada-visual/",
+      "tags": [
+        "ui",
+        "qa"
+      ],
+      "metrics": {
+        "pesquisador": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              492
+            ],
+            "dark_fraction": 0.000006351626016260163,
+            "bright_fraction": 0.000009527439024390244,
+            "contrast_p05_p95": 36,
+            "laplacian_variance": 1294.6920858739838,
+            "warnings": [],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 11
+        },
+        "criador": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              492
+            ],
+            "dark_fraction": 0.000009527439024390244,
+            "bright_fraction": 0.000015879065040650408,
+            "contrast_p05_p95": 25,
+            "laplacian_variance": 866.9946582825203,
+            "warnings": [
+              "low_contrast"
+            ],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 8
+        },
+        "publicador": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              492
+            ],
+            "dark_fraction": 0.000009527439024390244,
+            "bright_fraction": 0.000019054878048780488,
+            "contrast_p05_p95": 26,
+            "laplacian_variance": 876.1888655995934,
+            "warnings": [
+              "low_contrast"
+            ],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 8
+        },
+        "analista": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              492
+            ],
+            "dark_fraction": 0.000009527439024390244,
+            "bright_fraction": 0.000015879065040650408,
+            "contrast_p05_p95": 26,
+            "laplacian_variance": 1017.7092035060975,
+            "warnings": [
+              "low_contrast"
+            ],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 9
+        },
+        "foton": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              437
+            ],
+            "dark_fraction": 0,
+            "bright_fraction": 0,
+            "contrast_p05_p95": 18,
+            "laplacian_variance": 502.9837528604119,
+            "warnings": [
+              "low_contrast"
+            ],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 6
+        },
+        "marketron": {
+          "global_quality": {
+            "analysis_size_px": [
+              640,
+              418
+            ],
+            "dark_fraction": 0.5417613636363636,
+            "bright_fraction": 0,
+            "contrast_p05_p95": 77,
+            "laplacian_variance": 804.7350627954661,
+            "warnings": [
+              "predominantly_dark"
+            ],
+            "basis": "heuristic_not_calibrated"
+          },
+          "signal_tiles": 13
+        }
+      }
+    },
+    {
+      "id": "licao-interface",
+      "type": "lesson",
+      "label": "Qualidade óptica de capturas digitais",
+      "rule": "Contraste e nitidez de uma captura são indicadores exploratórios; não interpretar captura como câmera calibrada.",
+      "status": "candidate_rule",
+      "tags": [
+        "ui",
+        "qa"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "capturas-49994877755",
+      "to": "licao-interface",
+      "relation": "supports"
+    }
+  ],
+  "training_status": "not_neural_training",
+  "gep_status": "not_imported",
+  "promotion": "candidate"
+}

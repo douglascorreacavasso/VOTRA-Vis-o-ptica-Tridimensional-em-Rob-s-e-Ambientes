@@ -31,3 +31,6 @@ Editor de fala abre análise e vídeo original, pesquisa segmentos, filtra inter
 
 ## Rodada 21 — áudio e glossário (0.3.6 candidato)
 Ouvir trecho reproduz WAV temporário verificado; Parar cancela ou impede início após a decodificação. PortAudio necessário (Linux: libportaudio2). Exportação WAV preservada. Glossário manual, TXT UTF-8 de até 1000 termos por sessão, sem alterar ASR ou treinar modelo. Testes simulam dispositivo; audição física pendente.
+
+## Rodada 22 — interlocutores (0.3.7 candidato)
+Ferramenta Revisão por interlocutor: `VIDEO --prior ITEM --out NOVA_PASTA --rttm TURNOS.rttm --consent`. Gera DOCX, JSON e legendas separados, preservando análise. Rótulos anônimos, não identidade; mistura ou cobertura insuficiente fica INDEFINIDO. RTTM deve corresponder à mídia e à base temporal. Motor opcional em Python separado: pyannote.audio 4.x, Community-1 preparado localmente com autorização, `--local-model PASTA` em vez de RTTM. Não incluso no instalador CPU; modelo e acurácia não homologados. https://huggingface.co/pyannote/speaker-diarization-community-1

@@ -16,6 +16,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'mediapipe>=0.10.21,<0.11' av Pillow python-docx
+      - run: sudo apt-get update && sudo apt-get install -y libgles2 libegl1 libgl1
       - name: Download public model and sample assets
         run: |
           mkdir -p motion-assets

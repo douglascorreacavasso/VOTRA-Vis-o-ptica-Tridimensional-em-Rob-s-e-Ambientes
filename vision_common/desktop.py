@@ -306,7 +306,7 @@ def main():
                     root.update();time.sleep(.05)
                 assert state["proc"] is None,"Mining did not finish"
                 refresh_progress();root.update_idletasks()
-                assert progress_value.get()==100 and state["preview_image"] is not None
+                assert progress_value.get()==100 and state["preview_image"] is not None, f"Progress={progress_value.get()}, preview={state['preview_path']}, status={status.get()}, log={log.get('1.0','end')}"
                 assert (Path(state["output"])/"000001"/"aula.docx").is_file()
                 screenshot(root,"03-resultados");print("GUI media selection, processing, preview and DOCX: PASS",flush=True)
         finally:root.destroy()

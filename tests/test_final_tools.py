@@ -39,3 +39,18 @@ class FinalTests(unittest.TestCase):
             experience.save(p/"bundle.json",dict(schema=experience.SCHEMA,feature_version=1,records=rows))
             r=learn(p/"bundle.json",p/"model",["hold"],epochs=10)
             self.assertFalse(r["deployment_approved"]);self.assertFalse(r["minimum_review_gate"]);self.assertEqual(r["validation"]["validation_examples"],4)
+
+    def test_atomic_json_transient_lock(self):
+        from unittest.mock import patch
+        from vision_common.media_mining import write_json
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"progress.json";p.write_text("{}")
+            replace=Path.replace;calls=[]
+            def temporary_lock(self,target):
+                calls.append(target)
+                if len(calls)==1:raise PermissionError("temporary lock")
+                return replace(self,target)
+            with patch.object(Path,"replace",temporary_lock):
+                write_json(p,{"percent":100})
+            self.assertEqual(json.loads(p.read_text())["percent"],100)
+            self.assertEqual(len(calls),2)

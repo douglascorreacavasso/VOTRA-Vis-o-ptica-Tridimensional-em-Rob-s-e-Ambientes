@@ -38,7 +38,14 @@ def digest(path):
 def write_json(path,data):
     p=Path(path);tmp=p.with_suffix(p.suffix+".tmp")
     tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-    tmp.replace(p)
+    # Windows readers/antivirus can hold an open handle briefly during atomic replacement.
+    import time
+    for attempt in range(10):
+        try:
+            tmp.replace(p);break
+        except PermissionError:
+            if attempt==9:raise
+            time.sleep(.025*(attempt+1))
 
 def save_img(path,bgr):
     Image.fromarray(cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)).save(path)

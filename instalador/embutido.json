@@ -24,8 +24,6 @@
   "remover": [
     "Lib/site-packages/torch/include",
     "Lib/site-packages/torch/share",
-    "Lib/site-packages/torch/test",
-    "Lib/site-packages/torch/testing/_internal",
-    "Lib/site-packages/caffe2"
+    "Lib/site-packages/torch/test"
   ]
 }

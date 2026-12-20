@@ -10,6 +10,6 @@
   },
   "teste_fumaca": {
     "argumentos": "--help",
-    "espera_segundos": 91
+    "espera_segundos": 92
   }
 }

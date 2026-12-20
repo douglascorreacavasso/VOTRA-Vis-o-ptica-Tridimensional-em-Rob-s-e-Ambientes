@@ -39,6 +39,13 @@ foreach ($pac in @(Opc 'pacotes' @())) {
     if ($LASTEXITCODE -ne 0) { throw "pip falhou em $pac" }
 }
 
+# 2b) Remove do Python o que só serve para compilar (cabeçalhos, cmake, testes)
+foreach ($rel in @(Opc 'remover' @())) {
+    if (!$rel) { continue }
+    $alvoRem = Join-Path $pyDest $rel
+    if (Test-Path -LiteralPath $alvoRem) { Remove-Item -LiteralPath $alvoRem -Recurse -Force; Write-Host "removido: $rel" }
+}
+
 # 3) Programa
 $excluir = @('.git', '.github', '__pycache__', 'node_modules', '.venv', 'venv', 'dist') + @(Opc 'excluir' @() | Where-Object { $_ })
 foreach ($item in @($cfg.incluir)) {
@@ -64,6 +71,10 @@ foreach ($mod in @(Opc 'importar' @())) {
     & $py -c "import $mod"
     if ($LASTEXITCODE -ne 0) { throw "não importa: $mod" }
 }
+
+# 4b) Caminhos longos quebram o Inno Setup: avisa e falha cedo
+$longos = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Force | Where-Object { $_.FullName.Length - $dest.Length -gt 180 })
+if ($longos.Count) { $longos | Select-Object -First 10 | ForEach-Object { Write-Host "CAMINHO LONGO: $($_.FullName.Substring($dest.Length))" }; throw "$($longos.Count) arquivos com caminho relativo acima de 180 caracteres" }
 
 # 5) Lançador
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

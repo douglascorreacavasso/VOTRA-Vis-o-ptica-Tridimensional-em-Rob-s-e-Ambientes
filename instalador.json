@@ -6,7 +6,7 @@
   "executavel": "VOTRA.exe",
   "pronto": {
     "comando": "./instalador/build_embutido.ps1",
-    "pasta_saida": "dist/VOTRA"
+    "pasta_saida": "C:/v/VOTRA"
   },
   "teste_fumaca": {
     "argumentos": "--help",

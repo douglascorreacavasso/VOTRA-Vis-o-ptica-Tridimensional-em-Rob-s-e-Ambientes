@@ -25,5 +25,6 @@
     "Lib/site-packages/torch/include",
     "Lib/site-packages/torch/share",
     "Lib/site-packages/torch/test"
-  ]
+  ],
+  "saida": "C:\\v\\VOTRA"
 }

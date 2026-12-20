@@ -11,6 +11,8 @@ $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'embutido.json')
 function Opc($nome, $padrao) { if ($cfg.PSObject.Properties.Name -contains $nome) { return $cfg.$nome } return $padrao }
 $stem = [IO.Path]::GetFileNameWithoutExtension($inst.executavel)
 $dest = Join-Path $raiz ("dist\" + $stem)
+$saidaCurta = Opc 'saida' ''
+if ($saidaCurta) { $dest = $saidaCurta }  # pasta curta: evita caminho > 260 no Inno quando o nome do repo é longo
 if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 

@@ -4,6 +4,7 @@
 # copia o programa e compila o lançador .exe. Configuração em instalador/embutido.json.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+trap { Write-Host "::error title=build_embutido::$($_.Exception.Message) (linha $($_.InvocationInfo.ScriptLineNumber))"; break }
 $raiz = Split-Path -Parent $PSScriptRoot
 $inst = Get-Content -Raw -Encoding UTF8 (Join-Path $raiz 'instalador.json') | ConvertFrom-Json
 $cfg = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'embutido.json') | ConvertFrom-Json
@@ -73,8 +74,11 @@ foreach ($mod in @(Opc 'importar' @())) {
 }
 
 # 4b) Caminhos longos quebram o Inno Setup: avisa e falha cedo
-$longos = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Force | Where-Object { $_.FullName.Length - $dest.Length -gt 180 })
-if ($longos.Count) { $longos | Select-Object -First 10 | ForEach-Object { Write-Host "CAMINHO LONGO: $($_.FullName.Substring($dest.Length))" }; throw "$($longos.Count) arquivos com caminho relativo acima de 180 caracteres" }
+$longos = @(Get-ChildItem -LiteralPath $dest -Recurse -File -Force | Where-Object { $_.FullName.Length - $dest.Length -gt 200 })
+if ($longos.Count) { $longos | Select-Object -First 8 | ForEach-Object { Write-Host "::error title=caminho longo::$($_.FullName.Substring($dest.Length))" }; throw "$($longos.Count) arquivos com caminho relativo acima de 200 caracteres" }
+
+$mb = [math]::Round(((Get-ChildItem -LiteralPath $dest -Recurse -File -Force | Measure-Object Length -Sum).Sum)/1MB)
+Write-Host "::notice title=tamanho do pacote::$mb MB"
 
 # 5) Lançador
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

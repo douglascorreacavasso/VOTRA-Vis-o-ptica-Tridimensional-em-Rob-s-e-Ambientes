@@ -52,6 +52,7 @@ def main():
     p.add_argument("--offset-px",type=float,default=0.)
     p.add_argument("--disparities",type=int,default=96)
     p.add_argument("--download-models",action="store_true")
+    p.add_argument("--depth-q4-dir", help="Backend ONNX Q4 opcional para mono; pesos locais verificados")
     p.add_argument("--tiles",action="store_true",help="Mais detalhe, maior custo")
     p.add_argument("--tile-grid",type=int,choices=[2,3,4],default=2)
     p.add_argument("--threshold",type=float,default=.65)
@@ -73,6 +74,7 @@ def main():
         if a.right_camera<0 or int(a.source)==a.right_camera or not np.isfinite(a.max_pair_gap_ms) or a.max_pair_gap_ms<=0:
             p.error("Indices distintos e tolerancia positiva obrigatorios")
     elif a.static_pair:p.error("--static-pair exige --right-camera")
+    if a.depth_q4_dir and a.mode!="mono": p.error("--depth-q4-dir exige modo mono")
     profile=None
     if a.stereo_profile:
         if a.mode!="stereo-sbs" or a.intrinsics or a.baseline_m is not None or a.offset_px!=0:
@@ -87,11 +89,15 @@ def main():
     camera=profile.camera if profile else (Camera(*a.intrinsics) if a.intrinsics else None)
     try:
         detector=Detector(download=a.download_models)
-        mono=MonocularDepth(download=a.download_models) if a.mode=="mono" else None
-        if mono is not None and getattr(mono.model.config,"depth_estimation_type",None)!="relative":
-            raise ValueError("Modelo monocular deve fornecer profundidade relativa")
+        if a.depth_q4_dir:
+            from .depth_q4 import RelativeDepthQ4
+            mono=RelativeDepthQ4(a.depth_q4_dir)
+        else:
+            mono=MonocularDepth(download=a.download_models) if a.mode=="mono" else None
+            if mono is not None and getattr(mono.model.config,"depth_estimation_type",None)!="relative":
+                raise ValueError("Modelo monocular deve fornecer profundidade relativa")
     except (ImportError,OSError,ValueError) as exc:
-        p.exit(2,f"Modelo indisponivel: {exc}\nUse --download-models uma vez; nenhuma profundidade sera inventada.\n")
+        p.exit(2,f"Modelo indisponivel: {exc}\nPara Q4, use python -m votra.depth_q4 download; para modelos padrão, use --download-models. Nenhuma profundidade sera inventada.\n")
     engine=Engine(detector,mono,a.tiles,a.fixed_camera and a.right_camera is None,segment=a.segment,grid=a.tile_grid,threshold=a.threshold)
     source=int(a.source) if a.source.isdecimal() else a.source
     dual=a.right_camera is not None

@@ -18,7 +18,9 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 
 # 1) Python completo
 $pyExe = (Get-Command python -ErrorAction Stop).Source
-$pyHome = Split-Path -Parent $pyExe
+# sys.base_prefix: a instalação real do Python, mesmo quando 'python' no PATH é um venv (gerador local)
+$pyHome = (& $pyExe -c "import sys;print(sys.base_prefix)").Trim()
+if (!(Test-Path -LiteralPath (Join-Path $pyHome 'python.exe'))) { throw "Python base não encontrado em $pyHome" }
 Write-Host "Python de origem: $pyHome"
 $pyDest = Join-Path $dest 'python'
 & robocopy $pyHome $pyDest /E /NFL /NDL /NJH /NJS /NP /XD __pycache__ test tests idlelib turtledemo Doc /XF *.pyc | Out-Null

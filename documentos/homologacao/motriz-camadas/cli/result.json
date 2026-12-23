@@ -1,0 +1,14 @@
+{
+  "status": "virtual_layers_candidate",
+  "crop_xywh": [
+    4,
+    4,
+    88,
+    88
+  ],
+  "sample_count": 5271,
+  "residual": 0.001929276357795017,
+  "scope": "quadratic_background_estimate_not_hidden_object",
+  "metric_depth": null,
+  "motor_version": "0.1.1"
+}

@@ -1,14 +1,23 @@
 """Optional, conservative image-space silhouette candidates from detection boxes."""
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
 
 
-def segment_box(rgb, box):
+def segment_box(rgb, box, *, backend="grabcut", synthetic=False):
     """Return a local boolean mask and status. Never claim semantic instance truth.
 
     GrabCut is appearance-based and may fail on low contrast or occlusion.
     Work only in a bounded crop; preserve the original image coordinates.
     """
+    if backend == "motriz_layers":
+        from .layer_review import review_virtual_layers
+        review=review_virtual_layers(rgb,box,synthetic=synthetic)
+        return review.get("local_mask"), review["status"]
+    if backend != "grabcut": raise ValueError("Unknown segmentation backend")
+    if cv2 is None: return None,"opencv_unavailable"
     x,y,w,h=box
     H,W=rgb.shape[:2]
     if min(w,h)<12 or x<0 or y<0 or x+w>W or y+h>H:

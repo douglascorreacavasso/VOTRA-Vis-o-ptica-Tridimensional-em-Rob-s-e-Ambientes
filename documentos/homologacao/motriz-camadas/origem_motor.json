@@ -1,0 +1,11 @@
+{
+  "origin": "MOTRIZ L2-07 filtros-em-camadas 0.1.1",
+  "original_sha256": {
+    "background_pure.py": "1338d87aedd604f779cf55db62522ba662981ba77d20f9158dceac8909a08c71",
+    "dilation_cpu.py": "ceed1d4410c9eb97616d62d42e52a9b69b3597b51170ffed6a0d390efa816fb5",
+    "motor.json": "71f9a8c35c4b3db90c4194e55197a5605a8286b1f94382f5e030a4469408b7b6",
+    "motor.py": "3dce7fb97725ef1fb8cf4f83f4e37432f2c362da3dd1be350ef6b31e55c673b2",
+    "seg_cpu.py": "b9afb925be6a88b1539d6beb9eb81a204ecbb91e5fd39f7212ee36ed1692661e"
+  },
+  "adaptations": "only relative imports and newline normalization in motor.py/background_pure.py"
+}

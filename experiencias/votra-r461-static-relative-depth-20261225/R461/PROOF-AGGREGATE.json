@@ -1,0 +1,683 @@
+{
+  "schema": "votra-r461-static-relative-proof/1",
+  "prereg_sha": "4d52bd5f8b2c2a0ef0a7b7779be3e9da94dd516fe13179e03b2c10c9d02f052b",
+  "fixture_manifest_sha": "9296689fbffc8f9e8c676af51d27810220eae992dd8ec597326ba08134f0c525",
+  "source_sha": "dcbdb8669559dfac599d3516b88119df6136cb2560f5b3c277139912ea927fcf",
+  "adapter_sha": "7d3b3c90258ca1922a88cb21987fa0a8145ce9e5c5fccc3bed0502d2417428dd",
+  "factory_revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+  "model": "depth-anything/Depth-Anything-V2-Small-hf",
+  "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+  "model_files": {
+    "model.safetensors": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+    "config.json": "c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75",
+    "preprocessor_config.json": "d41175c0d889477ca8fc67191e540faef14baf6275157b3fdecf78469e6bbf84"
+  },
+  "params": {
+    "device": "cpu",
+    "threads": 2,
+    "depth_type": "relative",
+    "transformers": "4.49.0",
+    "torch": "2.6.0+cu124",
+    "cv2": "4.13.0",
+    "numpy": "2.2.6"
+  },
+  "baseline": {
+    "n": 6,
+    "p50_ms": 581.2764000147581,
+    "p95_ms": 708.0903999740258,
+    "values_ms": [
+      708.0903999740258,
+      613.0703999660909,
+      565.0935999583453,
+      583.8466000277549,
+      559.6871000016108,
+      578.7062000017613
+    ]
+  },
+  "cold": {
+    "n": 6,
+    "p50_ms": 766.3260000408627,
+    "p95_ms": 912.4341999413446,
+    "values_ms": [
+      912.4341999413446,
+      789.0371000394225,
+      810.9865000005811,
+      728.7475999910384,
+      736.0503999516368,
+      743.6149000423029
+    ]
+  },
+  "fresh": {
+    "n": 3,
+    "p50_ms": 730.8457000181079,
+    "p95_ms": 732.8588999807835,
+    "values_ms": [
+      699.3707999354228,
+      732.8588999807835,
+      730.8457000181079
+    ]
+  },
+  "exact_cache": {
+    "n": 3,
+    "p50_ms": 65.78059995081276,
+    "p95_ms": 66.7195999994874,
+    "values_ms": [
+      65.75329997576773,
+      65.78059995081276,
+      66.7195999994874
+    ]
+  },
+  "details": [
+    {
+      "id": "train-a",
+      "part": "train",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "ee89d14a069f4f16ce43facfa2221654bfdfd2222eba7f92b9ccd021e524ad48",
+        "approved": true,
+        "resultDigest": "ccb33c9f601f031da70cc4b565d79051c143cb2168a7843637ac0af937db0a81",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    },
+    {
+      "id": "train-b",
+      "part": "train",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "49c7ae08e39dfea7d6601ce7ccdf6403bf819ded2d18de885d999c09501f9f6a",
+        "approved": true,
+        "resultDigest": "247e689dea2088e24726fd8644cbc9e164bf1e70749c3de82b277c26462053cc",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    },
+    {
+      "id": "train-c",
+      "part": "train",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "2265c434604c10f10144104ebbaf54b5429b7b6db5585e9b764d44c6dcf792dd",
+        "approved": true,
+        "resultDigest": "8d903942d80da32e9766de0f25b32bca671884a60498de0faf8bed15fe7b7071",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hold-a",
+      "part": "holdout",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "c632c2a7f359d8db04fecc09496591b3b545a4474d88fdf82c847810241ad95e",
+        "approved": true,
+        "resultDigest": "76dc88c547be228ab141d10e4c1883478322f8be537fedc568fb9631d9363aca",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hold-b",
+      "part": "holdout",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "7a7002fd454f90699bd2a74b84a35230dccf113a1dcd9f4cde61b1eb6fa1fb16",
+        "approved": true,
+        "resultDigest": "80940e7f099fd0c14759ca044e8e08f02a77bf0af76de311b823681476530fac",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hold-c",
+      "part": "holdout",
+      "comparison": {
+        "byte_exact": true,
+        "max_abs": 0,
+        "equivalent": true
+      },
+      "quality": {
+        "shape": true,
+        "finite": true,
+        "dtype": "float32",
+        "valid_fraction": 1,
+        "nonconstant": true,
+        "synthetic_ordering": true,
+        "verified": true
+      },
+      "approved": true,
+      "native_calls": 1,
+      "final": {
+        "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+        "preflightKey": "44ac25969d321c1da88e5607b3034f4211502403630040838bb757d447a1ff1b",
+        "approved": true,
+        "resultDigest": "90717fdc60e1ab16b796096dd618471486c574ce0fe3da096da0a0f4c2f0681b",
+        "stages": [
+          {
+            "factory": "recipes",
+            "operation": "conformidade",
+            "result": {
+              "tipo": "conformidade",
+              "versao": "31.0",
+              "evidencia_sha256": "20eafd54166f4d03ccaa1a1999903d79229b710f30481586d960870df9e9db4f",
+              "estado_publicacao": "candidato",
+              "politica": "somente_simulacao",
+              "distancia": 0,
+              "variante": [
+                "load_rgb",
+                "monocular"
+              ],
+              "edicoes": [
+                {
+                  "op": "igual",
+                  "de": "load_rgb",
+                  "para": "load_rgb"
+                },
+                {
+                  "op": "igual",
+                  "de": "monocular",
+                  "para": "monocular"
+                }
+              ],
+              "empates": 1,
+              "conforme": true,
+              "aviso": "Distância de edição de sequências finitas; não implica autorização de reparo, concorrência ou causalidade."
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "rules",
+            "operation": "MotorRegras.decidir",
+            "result": {
+              "decision": "permitido",
+              "facts": {
+                "native_verified": "verdadeiro",
+                "trace": "verdadeiro",
+                "source_current": "verdadeiro",
+                "offline": "verdadeiro"
+              },
+              "approved": true,
+              "ruleSha": "333002e9cf0abdd918a7208972c4fbd7ecc819d1a42657267c3e663bfd0bc5d3"
+            },
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          },
+          {
+            "factory": "metacognition",
+            "operation": "validate",
+            "result": [
+              true,
+              "validado_estrutural"
+            ],
+            "revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75"
+          }
+        ]
+      }
+    }
+  ],
+  "gates": {
+    "native_parity": true,
+    "quality": true,
+    "four_factories": true,
+    "fresh": true,
+    "cache": true,
+    "negative": true,
+    "offline": true,
+    "regression": true,
+    "restart": true
+  },
+  "negative": {
+    "source": true,
+    "model": true,
+    "config": true,
+    "contract": true,
+    "unknown_file": true,
+    "sha": true,
+    "part": true,
+    "goal": true,
+    "holdout_cache": true,
+    "corrupt_fixture": true,
+    "tampered_plan": true,
+    "tampered_cache": true,
+    "tampered_artifact": true,
+    "unknown_fact": true,
+    "contradictory_fact": true
+  },
+  "regression": {
+    "native_loader": true,
+    "native_shape": true,
+    "source_and_weights": true
+  },
+  "graph": {
+    "plans": 6,
+    "graph": 3,
+    "edges": 3,
+    "receipts": {
+      "holdout": 3,
+      "positive": 6
+    },
+    "cache": 3,
+    "interrupted": 0
+  },
+  "shortlist": [
+    {
+      "key": "1b3d07b4a6e5d9c8289e40c5c40fede9822016e3215c7a0f2936b03bb3ad6aff",
+      "score": 3
+    },
+    {
+      "key": "c4f46e7e9e7fb834071210d28e54f22ad9e0b1e4ae9b7910139cc8eacfd7211e",
+      "score": 3
+    },
+    {
+      "key": "daa3e5bad37dc77fedac665092dd1457ea41f015d6784359e1e809ba8f726516",
+      "score": 3
+    }
+  ],
+  "model_calls": 15,
+  "model_runtime": {
+    "class": "DepthAnythingForDepthEstimation",
+    "device": "cpu",
+    "relative": true
+  },
+  "offline_attempts": [],
+  "training": false,
+  "metric_depth": false,
+  "stable_changed": false,
+  "await_restart": false,
+  "restart": {
+    "verified": true,
+    "before": {
+      "plans": 6,
+      "graph": 3,
+      "edges": 3,
+      "receipts": {
+        "holdout": 3,
+        "positive": 6
+      },
+      "cache": 3,
+      "interrupted": 1
+    },
+    "after": {
+      "plans": 6,
+      "graph": 3,
+      "edges": 3,
+      "receipts": {
+        "holdout": 3,
+        "positive": 6
+      },
+      "cache": 3,
+      "interrupted": 1
+    },
+    "model_calls": 0,
+    "cache_matches": [
+      true,
+      true,
+      true
+    ]
+  },
+  "passed": true
+}

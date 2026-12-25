@@ -1,0 +1,115 @@
+{
+  "schema": "player.factory-portable/1",
+  "status": "domain-adapter-required",
+  "canonicalSources": [
+    {
+      "factory": "recipes",
+      "repo": "F-brica-de-Receitas",
+      "ref": "d25484713caf4b005b4d3e4d54b9ff20ecefd679",
+      "functions": [
+        "grafo_receita",
+        "conformidade"
+      ]
+    },
+    {
+      "factory": "formulas",
+      "repo": "FABRICA_DE_FORMULAS",
+      "ref": "7d87b83fe8417f2082770b63c8e1db1666167169",
+      "functions": [
+        "compile_expr",
+        "metrics"
+      ]
+    },
+    {
+      "factory": "rules",
+      "repo": "F-brica-de-Regras",
+      "ref": "b9b7306b2802f5c8760441afac84e99c59fd7222",
+      "functions": [
+        "MotorRegras.autorizar",
+        "decidir",
+        "valor_fato"
+      ]
+    },
+    {
+      "factory": "metacognition",
+      "repo": "Fabrica_Metacognicao",
+      "ref": "48261bcbd8f00ad4f500304e235e4c2bb2090989",
+      "functions": [
+        "choose_recipe",
+        "validate",
+        "assertion",
+        "reflect"
+      ]
+    }
+  ],
+  "requiredDomainAdapter": [
+    "sourceDigest/revision",
+    "allowed typed operations+goals",
+    "trusted rule facts + no unknown-as-false",
+    "explicit formula registry (skip if inapplicable)",
+    "native execution+receipt",
+    "actual trace mapping / skip reason",
+    "graph schema+evidence import",
+    "separate positive/negative/holdout labels"
+  ],
+  "preflight": {
+    "required": [
+      "key",
+      "revision",
+      "stages",
+      "perStep",
+      "order",
+      "steps"
+    ],
+    "order": [
+      "metacognition_plan",
+      "rule_gate",
+      "formula_evaluate_or_skip",
+      "recipe_graph"
+    ],
+    "key": "hash(factory pins + typed steps)",
+    "beforeQueue": true
+  },
+  "final": {
+    "required": [
+      "revision",
+      "preflightKey",
+      "approved",
+      "resultDigest",
+      "stages"
+    ],
+    "order": [
+      "recipe_conformity_or_skip",
+      "rule_gate",
+      "metacognition_validate/assertion_or_reflect"
+    ],
+    "beforeGraph": true,
+    "failWithoutGraph": true
+  },
+  "fast": {
+    "new": "preflight + versioned durable link before native receipt",
+    "repeat": "reuse exact version/context preflight; verify native result fresh",
+    "restart": "replay audit only from persisted native receipt + pinned factory link, not task"
+  },
+  "learning": {
+    "preservePrevious": true,
+    "uniqueProofIds": true,
+    "weightsDomainSpecific": true,
+    "holdoutNeverTrain": true,
+    "modelPromotion": "independent quality/performance/no regression",
+    "scheduler": "bounded/persistent/durable",
+    "memory3D": "learned coordinates + weight ranking with exact baseline/fallback"
+  },
+  "rollout": {
+    "stage": "candidate first",
+    "metrics": [
+      "exactness",
+      "negative rejection",
+      "p50/p95 end-to-end",
+      "cold/warm/preload",
+      "restart/idempotence"
+    ],
+    "noStablePromotionWithoutApproval": true,
+    "exampleAudio": "authorized local media, source+format/channel, sample/frame/duration formula when applicable, native authorized audio processing receipts; no PLAYER game recipes or weights"
+  }
+}

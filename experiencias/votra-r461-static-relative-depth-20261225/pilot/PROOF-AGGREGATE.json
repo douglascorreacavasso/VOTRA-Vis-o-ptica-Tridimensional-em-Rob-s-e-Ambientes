@@ -1,0 +1,60 @@
+{
+  "schema": "votra-static-relative-depth-proof/1",
+  "gates": {
+    "native_model_call": true,
+    "relative_only": true,
+    "shape": true,
+    "finite": true,
+    "nonconstant": true,
+    "synthetic_ordering": true,
+    "offline_no_attempts": true,
+    "exact_model_source": true
+  },
+  "passed": true,
+  "source_blob": "44ef90d62550fb9da86f4bffe9ea2e7a981983e7",
+  "source_sha": "dcbdb8669559dfac599d3516b88119df6136cb2560f5b3c277139912ea927fcf",
+  "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+  "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+  "model_files": {
+    "model.safetensors": "3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70",
+    "config.json": "c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75",
+    "preprocessor_config.json": "d41175c0d889477ca8fc67191e540faef14baf6275157b3fdecf78469e6bbf84"
+  },
+  "download_total_bytes": 99175385,
+  "fixture_sha": "d3ffc06f0e919618062d0432ddef50757ab5be8b8cdfe8f4750dbbc1a1c93531",
+  "prereg_sha": "4dea96426fe0f4eff3665ccc373d933d50954df1e9dc85aca8415e8952d13c24",
+  "model_calls": [
+    {
+      "class": "DepthAnythingForDepthEstimation",
+      "device": "cpu",
+      "config_type": "relative",
+      "parameters": 24785089
+    }
+  ],
+  "elapsed_s": 4.2760116999270394,
+  "shape": [
+    240,
+    320
+  ],
+  "dtype": "float32",
+  "finite": true,
+  "range": [
+    0.5187817811965942,
+    5.588299751281738
+  ],
+  "synthetic_region_medians": {
+    "box": 5.4425811767578125,
+    "wall": 0.9407077431678772
+  },
+  "depth_array_sha": "f1f6e1c7c081fe8f3a77713989eb50744294eee668d81fd5951f62c7d791cf88",
+  "runtime": {
+    "torch": "2.6.0+cu124",
+    "transformers": "4.49.0",
+    "cv2": "4.13.0",
+    "numpy": "2.2.6"
+  },
+  "blocked": [],
+  "training": false,
+  "metric_depth": false,
+  "stable_changed": false
+}

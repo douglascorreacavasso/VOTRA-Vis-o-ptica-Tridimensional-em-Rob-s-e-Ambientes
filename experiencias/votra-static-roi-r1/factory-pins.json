@@ -1,0 +1,62 @@
+{
+  "factory_revision": "cb92224c35e9826e7e1dcfdd786a24fbf6295ef5f63b4c767818cc0446bcca75",
+  "sources": [
+    {
+      "name": "factories/receita/mrc.py",
+      "repo": "F-brica-de-Receitas",
+      "ref": "d25484713caf4b005b4d3e4d54b9ff20ecefd679",
+      "path": "src/mrc.py",
+      "blob": "0991e3f6179175ed43287fb804ab0f6d31cfc601",
+      "sha256": "e016ca5116dfc24a4fe328058577047995b610a55d482b01fa47a4d3c1162f82"
+    },
+    {
+      "name": "factories/receita/fabrica.py",
+      "repo": "F-brica-de-Receitas",
+      "ref": "d25484713caf4b005b4d3e4d54b9ff20ecefd679",
+      "path": "src/fabrica.py",
+      "blob": "e89606399074161917cb4e71bf73d2c4e87ce1a4",
+      "sha256": "e308a7c86ccba3d489d02c5dca09ec651ea33c0e1c4f620bdd900c76404ff9f3"
+    },
+    {
+      "name": "factories/receita/receitas_v31.py",
+      "repo": "F-brica-de-Receitas",
+      "ref": "d25484713caf4b005b4d3e4d54b9ff20ecefd679",
+      "path": "src/receitas_v31.py",
+      "blob": "82e860ed804c2548f43d6fcf02a8df4baf3341e4",
+      "sha256": "5ef278e21940576bdc4030a0a4eb40200be517527125f88699158ef4653e70ba"
+    },
+    {
+      "name": "factories/receita/receitas_v32.py",
+      "repo": "F-brica-de-Receitas",
+      "ref": "d25484713caf4b005b4d3e4d54b9ff20ecefd679",
+      "path": "src/receitas_v32.py",
+      "blob": "97f2a994cbfe3d5e65ddb0693595e75bc8673eb8",
+      "sha256": "6383cf8c3adf70a3f1edb1fb7df88fe37e9d81580ad84d12a94cb732dc82207f"
+    },
+    {
+      "name": "factories/formula/engine.py",
+      "repo": "FABRICA_DE_FORMULAS",
+      "ref": "7d87b83fe8417f2082770b63c8e1db1666167169",
+      "path": "fabrica/engine.py",
+      "blob": "c972e4a68b81b61a0411ea41e10ee847f2473eaf",
+      "sha256": "05c8acfa32a58e23a97f1a7c42c7a74b6b998ca8bf962c05cd37088cd48b23cf"
+    },
+    {
+      "name": "factories/regras/mre.py",
+      "repo": "F-brica-de-Regras",
+      "ref": "b9b7306b2802f5c8760441afac84e99c59fd7222",
+      "path": "PROGRAMA/mre.py",
+      "blob": "ec227fe9845f8582466d64b20f945a44c8ebc316",
+      "sha256": "af41e90b366a33609e2e8536e8ae7780c5a873f1556284bd64ddf8d0a8d3c19a"
+    },
+    {
+      "name": "factories/meta/evolucao.py",
+      "repo": "Fabrica_Metacognicao",
+      "ref": "48261bcbd8f00ad4f500304e235e4c2bb2090989",
+      "path": "app/evolucao.py",
+      "blob": "9b3a0aaea4d9559f078a528a6eb8e0b4826a1f08",
+      "sha256": "e8a0c00e86acc45813110b897a315ac635d48e7ae404a3df3e8fd332a87172da"
+    }
+  ],
+  "native_ref": "86cbb133da7321803ea3219cf6614b8de62d0de8"
+}

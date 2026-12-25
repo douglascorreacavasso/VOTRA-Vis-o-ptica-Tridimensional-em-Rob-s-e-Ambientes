@@ -1,0 +1,32 @@
+{
+  "source": "6225bd77de1868ef4d37521bb28451c9cd971de1",
+  "status": "PARTIAL_ROI_ONLY_NOT_NEURAL",
+  "checks": {
+    "native_exact_24": true,
+    "oracle_iou_90": true,
+    "no_metric_or_neural": true,
+    "four_factories": true,
+    "holdout_separate": true,
+    "exact_reuse_12": true,
+    "reopen": true,
+    "unchanged_memory": true,
+    "weighted_xyz": true,
+    "unknown_fixture_refused": true,
+    "nonfinite_refused": true
+  },
+  "n": 24,
+  "n_replay": 12,
+  "iou_min": 1.0,
+  "native_ms_p50": 14.421949999999999,
+  "new_audit_ms_p50": 216.96890000000002,
+  "reuse_ms_p50": 1.5811,
+  "graph": {
+    "nodes": 12,
+    "records": 24,
+    "relations": 12
+  },
+  "weights_downloaded": false,
+  "neural_inference": false,
+  "camera": false,
+  "fixture_only": true
+}
